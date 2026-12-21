@@ -4,11 +4,10 @@ import { steps, type Clip } from './fixtures'
 // All operations stay in memory, including the destination and file checks.
 export const qty = (n: number, label = 'file') => n + ' ' + label + (n === 1 ? '' : 's')
 export const names = ['Landscape', 'Portrait']
-export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>) {
+export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: () => void) {
   const page = ref(0)
   const folder = ref(false)
   const paused = ref(false)
-  const verifying = ref(false)
   const retry = ref(false)
   const done = ref(0)
   const wide = computed(() => (mode.value === 1 ? 0 : selection.value.length))
@@ -113,7 +112,7 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>) {
     clearInterval(timer)
     page.value = next
     if (next === 0) folder.value = false
-    paused.value = verifying.value = false
+    paused.value = false
     retry.value = repeat
     done.value = 0
     if (next === 2) {
@@ -124,10 +123,6 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>) {
         Math.max(480, 2400 / batch.value.length),
       )
     }
-  }
-  function verify() {
-    verifying.value = true
-    timer = window.setTimeout(() => go(5), 950)
   }
   onUnmounted(() => clearInterval(timer))
   const initial = steps.indexOf(new URLSearchParams(location.search).get('step') || 'library')
@@ -148,7 +143,6 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>) {
     folder,
     supportsFolder: 'showDirectoryPicker' in window,
     paused,
-    verifying,
     retry,
     done,
     progress,

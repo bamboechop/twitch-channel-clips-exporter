@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Dev-only walkthrough at /?variant=A. Sign-in and downloads use sample data.
+// Compare inline, illustrated and step-by-step states at /?variant=A|B|C&step=offline.
 import { ref, computed, watch } from 'vue'
 import {
   ArrowRight,
@@ -22,10 +22,13 @@ import GuideView from './GuideView.vue'
 import { createFlow, qty } from './exportDemo'
 import Scene from './Scene.vue'
 import PrototypeSwitcher from './PrototypeSwitcher.vue'
+import StatePreview from './StatePreview.vue'
+import { isState, states, useStates } from './states'
 import { clips, steps, type Clip } from './fixtures'
 import './prototype.css'
 import './export.css'
 import './landing.css'
+import './states.css'
 document.title = 'Channel Clips Exporter · UI prototype'
 
 const mode = ref(2),
@@ -44,16 +47,14 @@ const chosen = ref(new Set(clips.map((c) => c.id)))
 const selection = computed(() => clips.filter((c) => chosen.value.has(c.id)))
 const n = computed(() => chosen.value.size)
 
-const f = createFlow(selection, mode)
+const f = createFlow(selection, mode, () => jump('verifying', true))
 const welcome = ref(['welcome', null].includes(new URLSearchParams(location.search).get('step')))
 const screen = computed(() => (welcome.value ? -1 : f.page))
 const noun = computed(() => qty(n.value, 'clip'))
-watch(screen, (page) => {
-  const url = new URL(location.href)
-  url.searchParams.set('step', steps[page] ?? 'welcome')
-  history.replaceState(null, '', url)
-  window.scrollTo(0, 0)
-})
+const { state, variant, current: demoScreen, loading, jump, finish } = useStates(screen, navigate)
+const signedOut = computed(() =>
+  state.value ? states[state.value].area === 'Sign in' : welcome.value,
+)
 const filtered = computed(() =>
   clips
     .filter(
@@ -102,6 +103,7 @@ function resetFilters() {
   filters.value = false
 }
 watch(filtered, (list) => {
+  if (list.length && state.value === 'nomatch') jump('library')
   if (list.length && !list.some((c) => c.id === focus.value)) focus.value = list[0].id
 })
 function open(c: Clip) {
@@ -109,14 +111,43 @@ function open(c: Clip) {
   modal.value?.showModal()
 }
 
-function demo(page: number) {
-  if (page === -1) return reset()
+function navigate(key: string) {
+  if (key === 'welcome') return reset()
   welcome.value = false
+  if (key === 'retry') return f.go(2, true)
+  const page = steps.indexOf(key)
   if (page && !f.total) {
     chosen.value = new Set(clips.map((c) => c.id))
     mode.value = 2
   }
   f.go(page)
+}
+function chooseScenario(key: string) {
+  if (state.value === 'nomatch') resetFilters()
+  if (isState(key)) {
+    f.go(0)
+    if (key === 'nomatch') {
+      welcome.value = false
+      resetFilters()
+      query.value = 'Minecraft'
+    } else if (['portrait', 'interrupted', 'empty'].includes(key) || !f.total) {
+      resetFilters()
+      chosen.value = new Set(clips.map((c) => c.id))
+      mode.value = 2
+    }
+    if (key === 'portrait') {
+      chosen.value = new Set(clips.filter((c) => !c.portrait).map((c) => c.id))
+      mode.value = 1
+    }
+  }
+  jump(key)
+}
+if (state.value) chooseScenario(state.value)
+function recover(key: string, primary: boolean) {
+  if (state.value === 'portrait' && primary) mode.value = 0
+  if (state.value === 'folder') f.folder = primary
+  if (key === 'connecting') reset()
+  jump(key, true)
 }
 function reset() {
   welcome.value = true
@@ -130,7 +161,7 @@ function reset() {
 }
 </script>
 <template>
-  <div class="proto layout0" :class="{ 'signed-out': welcome }">
+  <div class="proto layout0" :class="{ 'signed-out': signedOut && !state }">
     <header class="top">
       <div class="container">
         <div class="wordmark">
@@ -147,7 +178,7 @@ function reset() {
             /></svg
           >Channel Clips Exporter
         </div>
-        <div v-if="welcome" class="welcome-links">
+        <div v-if="signedOut" class="welcome-links">
           <button class="plain" @click="help?.showModal()">How it works</button>
           <a
             href="https://github.com/bamboechop/twitch-channel-clips-exporter"
@@ -159,14 +190,26 @@ function reset() {
         <div v-else class="account">
           <button class="plain" @click="help?.showModal()">How it works</button><i></i
           ><b class="avatar">B</b><strong>bamboechop</strong>
-          <button class="plain sign-out" aria-label="Sign out" title="Sign out" @click="reset">
+          <button
+            class="plain sign-out"
+            aria-label="Sign out"
+            title="Sign out"
+            @click="jump('welcome')"
+          >
             <LogOut />
           </button>
         </div>
       </div>
     </header>
 
-    <LandingPage v-if="welcome" @connect="demo(0)" />
+    <StatePreview
+      v-if="state && state !== 'nomatch'"
+      :scenario="state"
+      :variant="variant"
+      :f="f"
+      @go="recover"
+    />
+    <LandingPage v-else-if="welcome" @connect="jump('connecting', true)" />
     <main v-else-if="!f.page" class="container">
       <div class="pageTitle library-title">
         <h1>
@@ -219,7 +262,7 @@ function reset() {
           </div>
         </template>
         <template #bulk>
-          <div class="bulk">
+          <div v-if="filtered.length" class="bulk">
             <label
               ><input
                 type="checkbox"
@@ -243,7 +286,14 @@ function reset() {
           </div>
         </template>
         <template #table>
-          <div class="gridrow labels">
+          <StatePreview
+            v-if="!filtered.length"
+            scenario="nomatch"
+            :variant="variant"
+            :f="f"
+            @go="resetFilters"
+          />
+          <div v-else class="gridrow labels">
             <span></span><span>Clip</span><span>Game</span><span>Views</span><span>Created</span>
           </div>
           <div
@@ -301,15 +351,17 @@ function reset() {
             <p v-if="f.absent" class="hint">
               {{ qty(f.absent, 'clip') }} {{ f.absent === 1 ? 'has' : 'have' }} no portrait version.
             </p>
-            <button class="primary" :disabled="!f.total" @click="f.go(1)">
+            <p v-if="!n" class="hint">Select clips to review your export.</p>
+            <button
+              class="primary"
+              :disabled="!n"
+              @click="jump(f.total ? 'preparing' : 'portrait', !!f.total)"
+            >
               Review export <ArrowRight />
             </button>
           </div>
         </template>
       </LibraryTable>
-      <div v-if="!filtered.length" class="empty">
-        No matching clips. <button @click="resetFilters">Clear filters</button>
-      </div>
     </main>
     <div v-else class="export-view" :class="{ issue: f.page === 4, success: f.page === 5 }">
       <GuideView :f="f" />
@@ -347,6 +399,14 @@ function reset() {
         to your account or reads your folders.
       </p>
     </dialog>
-    <PrototypeSwitcher :stage="screen" @scene="demo" @reset="reset" />
+    <PrototypeSwitcher
+      :stage="demoScreen"
+      :variant="variant"
+      :loading="loading"
+      @scene="chooseScenario"
+      @reset="jump('welcome')"
+      @layout="variant = $event"
+      @finish="finish"
+    />
   </div>
 </template>

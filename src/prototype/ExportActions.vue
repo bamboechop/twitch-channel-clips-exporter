@@ -15,8 +15,8 @@ defineProps<{ f: Flow }>()
       </button>
       <button @click="f.go(f.retry ? 4 : 1)"><Square />Cancel</button>
     </template>
-    <button v-else-if="f.page === 3" class="primary" @click="f.verify" :disabled="f.verifying">
-      <FolderCheck />{{ f.verifying ? 'Checking…' : 'Verify folder' }}
+    <button v-else-if="f.page === 3" class="primary" @click="f.verify">
+      <FolderCheck />Verify folder
     </button>
     <button v-else-if="f.page === 4" class="primary" @click="f.go(2, true)">
       <RotateCcw />Retry {{ f.missing.length }} missing
