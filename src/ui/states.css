@@ -1,0 +1,100 @@
+.state-preview {
+  --state-accent: #bb9aff;
+  width: min(92%, 1200px);
+  margin: 0 auto;
+}
+.state-preview.state-error {
+  --state-accent: #ffbc76;
+}
+.state-preview.state-empty {
+  --state-accent: #9dc8ff;
+}
+.state-message p {
+  max-width: 56ch;
+  margin-top: 8px;
+  line-height: 1.55;
+  color: #c2c1cf;
+  text-wrap: pretty;
+}
+.state-preview h2 {
+  line-height: 1.24;
+  letter-spacing: -0.03em;
+}
+.state-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.state-actions .plain {
+  font-size: 13px;
+  padding: 4px 8px;
+}
+
+.state-illustrated {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  text-align: center;
+  padding: clamp(35px, 8vh, 105px) 0 18px;
+}
+.app .state-illustrated .signal {
+  display: block;
+  width: min(100%, 340px);
+  height: auto;
+  margin: auto;
+  background: radial-gradient(ellipse at center, #35275599, transparent 68%);
+}
+.state-illustrated h1 {
+  display: block;
+  margin: 20px auto 12px;
+  color: var(--state-accent);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.state-illustrated h2 {
+  font-size: clamp(28px, 3vw, 36px);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.state-illustrated .state-message p {
+  margin: 14px auto 0;
+  font-size: 16px;
+  max-width: 47ch;
+  text-wrap: balance;
+}
+.state-illustrated .state-actions {
+  justify-content: center;
+  margin-top: 24px;
+}
+.state-illustrated .illustrated-hint {
+  max-width: 49ch;
+  margin: 18px auto 0;
+  font-size: 13px;
+  text-wrap: balance;
+}
+.state-loading .wait-dot {
+  animation: bounce 1.1s ease-in-out infinite;
+}
+.state-loading .sparkles {
+  animation: pulse 1.5s ease-in-out infinite alternate;
+}
+@keyframes bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
