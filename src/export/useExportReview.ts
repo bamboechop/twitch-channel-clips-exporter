@@ -107,6 +107,7 @@ function present(engine: ExportReview) {
     verifyingCount: engine.verifyingCount,
     current: current && { clip: current.clip, format: current.format },
     retrying: engine.retrying,
+    waitingFor: engine.waitingFor,
     blocked: engine.blocked,
     lost,
     issue:

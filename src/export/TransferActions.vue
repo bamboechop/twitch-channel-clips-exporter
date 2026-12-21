@@ -9,8 +9,7 @@ const {
 <template>
   <p class="guide-note" role="status">
     <template v-if="v.blocked"
-      >{{ v.issue }} Keep the original folder, {{ folderName }}. Free space if needed, then check
-      access.</template
+      >{{ v.issue }} Check access to the original folder, {{ folderName }}, to continue.</template
     >
     <template v-else-if="v.phase === 'blocked'"
       >Continue to save the remaining files in {{ folderName }}.</template

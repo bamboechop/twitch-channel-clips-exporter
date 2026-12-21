@@ -3,6 +3,7 @@ import type { Clip } from '../library/clips'
 import type { Format } from '../app/preferences'
 import {
   download,
+  MediaNetworkError,
   RejectedLink,
   TransientTransfer,
   verify,
@@ -58,7 +59,7 @@ export class ExportReview {
   batchKind: 'initial' | 'additional' | 'remaining' | 'retry' = 'initial'
   #run?: AbortController
   #hold?: { wait: Promise<void>; release: () => void }
-  #writing = false
+  #stage: 'idle' | 'validating' | 'links' | 'transfer' | 'retry' = 'idle'
   #check?: AbortController
   #destinationIssue = ''
   get direct() {
@@ -77,7 +78,15 @@ export class ExportReview {
   checkedFiles = 0
   verifyingCount = 0
   issue = ''
-  retrying = false
+  get retrying() {
+    return this.#stage === 'retry'
+  }
+  get waitingFor() {
+    if (this.phase !== 'download') return ''
+    if (this.#stage === 'links') return 'Waiting for Twitch to refresh download links…'
+    if (this.#stage === 'validating') return 'Checking session and destination…'
+    return ''
+  }
   #links = new Map<Job, string>()
   #controller = new AbortController()
   #signal: AbortSignal
@@ -107,16 +116,17 @@ export class ExportReview {
     this.release()
     for (const job of this.jobs) delete job.receipt
     this.#links.clear()
+    this.#destination?.dispose()
     this.#destination = undefined
   }
   private guard() {
     this.#signal.throwIfAborted()
     this.session.guard()
   }
-  private async ready(force = false) {
+  private async ready(force = false, signal = this.#signal) {
     this.guard()
     try {
-      await this.session.ready(force)
+      await this.session.ready(force, signal)
     } catch {
       this.guard()
       throw new SessionUnavailable(
@@ -192,7 +202,7 @@ export class ExportReview {
   }
   pause() {
     if (this.phase !== 'download' && this.phase !== 'offline') return
-    if (!this.#writing) this.#run?.abort()
+    if (this.#stage !== 'transfer') this.#run?.abort()
     this.transition(this.#run ? 'pausing' : 'paused')
   }
   cancel() {
@@ -214,12 +224,14 @@ export class ExportReview {
     signal.throwIfAborted()
   }
   private async refresh(signal: AbortSignal) {
+    this.#stage = 'links'
+    this.changed()
     const jobs = this.remaining
     const clips = [...new Set(jobs.map((j) => j.clip))].slice(0, 10)
     await this.lookup(clips, signal, new Set(jobs))
   }
   metrics() {
-    if (this.phase !== 'download' || !this.#writing || this.#hold) return {}
+    if (this.phase !== 'download' || this.#stage !== 'transfer' || this.#hold) return {}
     return this.#progress.read(
       performance.now(),
       this.remaining.map((j) => j.format),
@@ -231,7 +243,7 @@ export class ExportReview {
     const previous = job.transfer
     while (job.availability === 'Ready') {
       await this.schedule(signal)
-      await this.ready()
+      await this.ready(false, signal)
       await this.schedule(signal)
       if (!this.#links.has(job)) {
         await this.refresh(signal)
@@ -239,9 +251,8 @@ export class ExportReview {
         await this.schedule(signal)
       }
       signal.throwIfAborted()
-      this.retrying = false
       job.transfer = 'Downloading'
-      this.#writing = true
+      this.#stage = 'transfer'
       this.#progress.begin(performance.now())
       this.changed()
       try {
@@ -250,7 +261,7 @@ export class ExportReview {
           job.format,
           this.#links.get(job)!,
           signal,
-          () => this.ready(),
+          () => this.ready(false, signal),
           destination,
           (bytes, total) => {
             signal.throwIfAborted()
@@ -270,7 +281,7 @@ export class ExportReview {
       } catch (error) {
         this.guard()
         job.transfer = previous
-        this.#writing = false
+        this.#stage = 'idle'
         this.#progress.finish(job.format)
         signal.throwIfAborted()
         if (error instanceof SessionUnavailable) throw error
@@ -286,9 +297,21 @@ export class ExportReview {
           continue
         }
         if (error instanceof TransientTransfer && retries < waits.length) {
-          this.retrying = true
+          this.#stage = 'retry'
           this.changed()
           await this.schedule(signal)
+          // A CDN failure alone can also mean a blocked or isolated request.
+          // Corroborate repeated network errors against Twitch's session endpoint.
+          if (error instanceof MediaNetworkError && retries === 1) {
+            try {
+              await this.session.ready(true, signal)
+            } catch (probe) {
+              this.guard()
+              signal.throwIfAborted()
+              if (probe instanceof TypeError) this.disconnect()
+              else throw new SessionUnavailable('Could not validate this session. Try again.')
+            }
+          }
           await delay(waits[retries++], signal)
           continue
         }
@@ -296,21 +319,31 @@ export class ExportReview {
         job.transfer = 'Failed'
         return
       } finally {
-        this.#writing = false
+        this.#stage = 'idle'
       }
     }
   }
   async checkFile(file: File) {
     if (this.phase !== 'results') return
-    const sent = this.jobs.filter((j) => j.transfer === 'Sent to browser')
+    if (this.direct) return
+    const sent = this.jobs.filter((j) => j.receipt)
     if (sent.length !== 1) return
     this.guard()
     const [job] = sent
     job.verification = 'Unchecked'
     this.changed()
     await this.ready()
-    const match = await verify(file, job.receipt!)
+    let match: boolean
+    try {
+      match = await verify(file, job.receipt!)
+    } catch (error) {
+      this.guard()
+      job.verification = 'Unreadable'
+      this.changed()
+      throw error
+    }
     this.guard()
+    if (match) job.transfer = 'Sent to browser'
     job.verification = match ? 'Verified' : 'Mismatch'
     this.changed()
   }
@@ -326,7 +359,9 @@ export class ExportReview {
     const saved = this.jobs.filter((j) => j.receipt)
     if (!saved.length) return
     await this.verifyPass(async (signal) => {
-      await this.ready()
+      if (!files) await this.#destination!.check(true)
+      await this.ready(false, signal)
+      signal.throwIfAborted()
       const local = files ?? (await folderFiles(this.#destination!.folder!, signal))
       const results = await reconcile(
         saved.map((j) => j.receipt!),
@@ -377,7 +412,7 @@ export class ExportReview {
     await this.verifyPass(async (signal) => {
       // Only new receipts are unchecked. Keep each finished read on validation failure.
       for (const job of saved) {
-        await this.ready()
+        await this.ready(false, signal)
         signal.throwIfAborted()
         try {
           const match = await verifySavedFile(folder, job.receipt!, signal)
@@ -448,14 +483,17 @@ export class ExportReview {
     const signal = AbortSignal.any([this.#signal, run.signal])
     this.issue = ''
     this.#progress.resetSpeed()
+    this.#stage = 'validating'
     this.current = this.remaining[0]
     this.transition('download')
     try {
       if (validate) {
-        await this.ready(true)
+        await this.ready(true, signal)
         signal.throwIfAborted()
       }
+      reconnecting = false
       await destination.check()
+      this.#stage = 'idle'
       signal.throwIfAborted()
       while (this.done < this.batch.length) {
         await this.schedule(signal)
@@ -485,7 +523,7 @@ export class ExportReview {
     } finally {
       if (this.#run === run) {
         this.#run = undefined
-        this.retrying = false
+        this.#stage = 'idle'
         if (!this.#signal.aborted) this.settle()
       }
     }

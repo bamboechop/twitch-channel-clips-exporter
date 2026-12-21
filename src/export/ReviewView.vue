@@ -191,7 +191,7 @@ function picked(event: Event) {
               <ClipThumbnail :clip="v.current.clip" /><strong>{{
                 clipTitle(v.current.clip)
               }}</strong>
-              <p>{{ v.current.format }} {{ v.retrying ? '· Retrying transfer…' : '' }}</p>
+              <p>{{ v.current.format }} {{ v.retrying ? '· Retrying transfer…' : v.waitingFor }}</p>
             </div>
             <p
               v-if="!v.additionalBatch && !['canceled', 'blocked'].includes(v.phase)"

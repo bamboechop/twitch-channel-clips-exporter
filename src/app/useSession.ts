@@ -106,6 +106,15 @@ export function useSession() {
     try {
       await session.login(consumeCallback())
       session.guard()
+      // Validation can finish after its export caller has paused or canceled.
+      session.signal.addEventListener(
+        'abort',
+        () => {
+          if (session.signal.reason instanceof SessionError)
+            queueMicrotask(() => ended(session, session.signal.reason))
+        },
+        { once: true },
+      )
       login.value = session.account!.login
       deadlineTimer = setTimeout(() => void tick(), Math.max(0, session.deadline - Date.now()))
       timer = setInterval(() => void tick(), 15000)

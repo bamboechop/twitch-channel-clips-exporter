@@ -62,6 +62,7 @@ function truncate(text: string, limit: number) {
   return result
 }
 export class TransientTransfer extends ServiceError {}
+export class MediaNetworkError extends TransientTransfer {}
 export async function download(
   clip: Clip,
   format: Orientation,
@@ -73,7 +74,7 @@ export async function download(
 ) {
   const { blob, header } = await receive(url, signal, progress).catch((error) => {
     signal.throwIfAborted()
-    if (error instanceof TypeError) throw new TransientTransfer('Could not receive the video.')
+    if (error instanceof TypeError) throw new MediaNetworkError('Could not receive the video.')
     throw error
   })
   signal.throwIfAborted()

@@ -471,7 +471,7 @@ it.each(['cancel', 'pause', 'recover'] as const)(
     expect(save).not.toHaveBeenCalled()
     await Promise.all([engine.reconnect(), engine.reconnect()])
     expect(save).toHaveBeenCalledTimes(action === 'recover' ? 3 : 0)
-    if (action === 'recover') expect(ready).toHaveBeenCalledWith(true)
+    if (action === 'recover') expect(ready).toHaveBeenCalledWith(true, expect.any(AbortSignal))
   },
 )
 it('suppresses reconnect while validating if the user pauses, then ignores later online events', async () => {
@@ -618,4 +618,94 @@ it('preserves previous evidence on stopped or unreadable scans and failed retry'
   expect(engine.jobs[1].transfer).toBe('Failed')
   expect(engine.jobs[1].receipt).toBe(second)
   expect(engine.jobs.map((j) => j.verification)).toEqual(expected)
+})
+
+it('retains the last good receipt when an interrupted retry loses availability and can retry the check', async () => {
+  const { engine, lookup, fetch } = setup(2)
+  await engine.check()
+  await engine.send()
+  await engine.verifyFolder([new File(['0000ftypdata'], engine.jobs[1].receipt!.filename)])
+  const first = engine.jobs[0].receipt
+  lookup.mockResolvedValueOnce([])
+  await engine.retry(0)
+  expect(engine.jobs[0].availability).toBe('Could not check')
+  expect(engine.jobs[0].receipt).toBe(first)
+  await engine.check()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  await engine.retry(0)
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(engine.jobs[1].verification).toBe('Verified')
+})
+it('recovers one exhausted transfer without disturbing a successful job', async () => {
+  vi.useFakeTimers()
+  const { engine, fetch } = setup(2)
+  await engine.check()
+  for (let n = 0; n < 4; n++) fetch.mockRejectedValueOnce(new TypeError())
+  const run = engine.send()
+  await vi.runAllTimersAsync()
+  await run
+  const receipt = engine.jobs[1].receipt
+  expect(engine.jobs[0].transfer).toBe('Failed')
+  await Promise.all([engine.retry(0), engine.retry(0)])
+  expect(fetch).toHaveBeenCalledTimes(6)
+  expect(engine.jobs[1].receipt).toBe(receipt)
+  expect(engine.jobs.map((j) => j.transfer)).toEqual(['Sent to browser', 'Sent to browser'])
+})
+it('holds the next dispatch while a dialog is open, including after the current handoff', async () => {
+  const { engine, fetch, save } = setup(2)
+  await engine.check()
+  const active = gate()
+  save.mockImplementationOnce(async (_, r) => {
+    engine.hold()
+    active.open()
+    return r
+  })
+  const run = engine.send()
+  await active.wait
+  await vi.waitFor(() => expect(engine.done).toBe(1))
+  expect(engine.remaining).toHaveLength(1)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  engine.cancel()
+  await run
+  expect(engine.phase).toBe('canceled')
+})
+it('rejects a stale manual scan after disposal and never mutates the next export', async () => {
+  const { engine } = setup(1)
+  await engine.check()
+  await engine.send()
+  const reading = gate(),
+    release = gate()
+  const file = new File(['0000ftypdata'], 'copy')
+  const bytes = await file.arrayBuffer()
+  vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
+    reading.open()
+    await release.wait
+    return bytes
+  })
+  const pass = engine.verifyFolder([file])
+  await reading.wait
+  engine.dispose()
+  release.open()
+  await expect(pass).rejects.toThrow()
+  expect(engine.jobs[0].verification).toBe('Unchecked')
+  expect(engine.jobs[0].receipt).toBeUndefined()
+})
+
+it('confirms repeated media network errors independently before suspending the queue', async () => {
+  vi.useFakeTimers()
+  const { engine, fetch, session } = setup(3)
+  await engine.check()
+  vi.spyOn(session, 'ready').mockImplementation(async (force) => {
+    if (force) throw new TypeError()
+  })
+  fetch.mockRejectedValue(new TypeError())
+  const run = engine.send()
+  await vi.runAllTimersAsync()
+  await run
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(engine.phase).toBe('offline')
+  expect(engine.remaining).toHaveLength(3)
+  await engine.reconnect()
+  expect(engine.phase).toBe('offline')
+  expect(fetch).toHaveBeenCalledTimes(2)
 })
