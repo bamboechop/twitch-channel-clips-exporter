@@ -200,11 +200,14 @@ function picked(event: Event) {
               {{ v.sent + v.saved }} {{ folderName ? 'saved' : 'sent to browser' }} ·
               {{ v.failed }} failed
             </p>
-            <p v-if="metrics.speed">{{ size(metrics.speed) }}/s</p>
-            <p v-if="metrics.total && metrics.seconds">
-              Estimated {{ size(metrics.total) }} {{ v.additionalBatch ? 'this batch' : 'total' }} ·
-              about {{ Math.ceil(metrics.seconds) }} s of transfer left
-            </p>
+            <div v-if="v.phase === 'download'" class="transfer-metrics">
+              <p v-if="metrics.speed">{{ size(metrics.speed) }}/s</p>
+              <p v-if="metrics.total && metrics.seconds">
+                Estimated {{ size(metrics.total) }}
+                {{ v.additionalBatch ? 'this batch' : 'total' }} · about
+                {{ Math.ceil(metrics.seconds) }} s of transfer left
+              </p>
+            </div>
           </template>
           <div
             v-if="

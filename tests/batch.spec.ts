@@ -342,6 +342,7 @@ test('shows browser-specific guidance or handles picker dismissal, denial, colli
   }, media.length)
   const { requests } = await fixture(page, 2)
   await button(page, 'Review export').click()
+  await expect(button(page, 'Choose folder')).toHaveCSS('padding-inline', '10px')
   await button(page, 'Choose folder').click()
   await expect(button(page, 'Download 4 files')).toBeEnabled()
   await button(page, 'Choose folder').click()
@@ -349,6 +350,7 @@ test('shows browser-specific guidance or handles picker dismissal, denial, colli
   await expect(button(page, 'Download 4 files')).toBeDisabled()
   await button(page, 'Choose another folder').click()
   await expect(button(page, 'Change folder')).toBeVisible()
+  await expect(button(page, 'Change folder')).toHaveCSS('padding-inline', '10px')
   expect(requests).toHaveLength(0)
   await button(page, 'Download 4 files').click()
   await expect(page.getByRole('heading', { name: 'Files verified' })).toBeVisible()
@@ -413,6 +415,57 @@ test('expiry ends an in-flight batch before any handoff or subsequent request', 
   await expect(button(page, 'Back to start')).toBeVisible()
   expect(attempts).toBe(1)
   expect(names).toHaveLength(0)
+})
+
+test('keeps the download controls in place between speed samples and files', async ({ page }) => {
+  await page.clock.install()
+  await fixture(page, 1)
+  await button(page, 'Review export').click()
+  await page.evaluate(
+    (bytes) => {
+      const original = window.fetch
+      window.fetch = async (url, options) => {
+        if (!String(url).startsWith('https://media.example/')) return original(url, options)
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              window.addEventListener('chunk', () => controller.enqueue(new Uint8Array(bytes)), {
+                once: true,
+              })
+              window.addEventListener('finish', () => controller.close(), { once: true })
+            },
+          }),
+        )
+      }
+    },
+    [...media],
+  )
+  await button(page, 'Download 2 files').click()
+  const speed = page.getByText(/(?:KB|MB)\/s/)
+  const positions = async () => {
+    const tops = []
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      tops.push(
+        await button(page, 'Pause').evaluate((el) => el.getBoundingClientRect().top + scrollY),
+      )
+    }
+    return tops
+  }
+  await expect(page.getByLabel('Landscape · Downloading')).toBeVisible()
+  const initial = await positions()
+  await expect(speed).toHaveCount(0)
+  // Let the first chunk span the minimum throughput sampling interval.
+  await page.clock.fastForward(550)
+  await events(page, 'chunk')
+  await expect(speed).toBeVisible()
+  expect(await positions()).toEqual(initial)
+  await events(page, 'finish')
+  await expect(page.getByLabel('Portrait · Downloading')).toBeVisible()
+  await expect(speed).toHaveCount(0)
+  expect(await positions()).toEqual(initial)
+  await events(page, 'chunk', 'finish')
+  await expect(page.locator('.status.Sent')).toHaveCount(2)
 })
 
 async function captureRecovery(page: Page, name: string) {

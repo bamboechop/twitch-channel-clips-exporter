@@ -281,6 +281,15 @@
   max-width: 390px;
   margin: 18px auto 0;
 }
+.transfer-metrics {
+  min-height: 2lh;
+}
+@container (width < 440px) {
+  .transfer-metrics {
+    /* The estimate wraps below the speed on narrow cards. */
+    min-height: 3lh;
+  }
+}
 .guide-view .guide-back {
   margin: 16px auto;
 }
@@ -528,7 +537,6 @@
 }
 .destination strong .plain {
   min-height: 32px;
-  padding: 0;
 }
 .guide-card .file-counts .ghost {
   display: inline-block;
