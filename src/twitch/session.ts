@@ -3,6 +3,16 @@ import { delay } from './delay'
 const hour = 3600000
 type HelixPath = 'clips' | 'clips/downloads' | 'users' | 'games'
 type HelixPage<T> = { data: T[]; pagination?: { cursor?: string } }
+// A caller may stop waiting without canceling a shared token rotation or validation.
+function shared(task: Promise<void>, signal?: AbortSignal) {
+  if (!signal) return task
+  return new Promise<void>((resolve, reject) => {
+    const stop = () => reject(signal.reason)
+    signal.addEventListener('abort', stop, { once: true })
+    task.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+    if (signal.aborted) stop()
+  })
+}
 export class TwitchSession {
   readonly #controller = new AbortController()
   readonly signal = this.#controller.signal
@@ -91,15 +101,21 @@ export class TwitchSession {
       throw e
     }
   }
-  async ready() {
+  async ready(forceValidation = false, signal?: AbortSignal) {
     this.guard()
-    if (this.#renewing) await this.#renewing
-    else if (Date.now() >= this.#pair!.expires) await this.renew()
-    else if (!this.#validated || Date.now() - this.#validated >= hour) {
+    signal?.throwIfAborted()
+    if (this.#renewing) await shared(this.#renewing, signal)
+    else if (Date.now() >= this.#pair!.expires) await shared(this.renew(), signal)
+    else if (
+      forceValidation ||
+      this.#checking ||
+      !this.#validated ||
+      Date.now() - this.#validated >= hour
+    ) {
       this.#checking ??= this.validate(this.#pair!.access).finally(() => {
         this.#checking = undefined
       })
-      await this.#checking
+      await shared(this.#checking, signal)
     }
     this.guard()
   }
@@ -133,7 +149,7 @@ export class TwitchSession {
     for (;;) {
       this.guard()
       signal.throwIfAborted()
-      await this.ready()
+      await this.ready(false, signal)
       signal.throwIfAborted()
       // Recheck after a wait or validation. Reserve the actual dispatch time.
       const now = Date.now()
@@ -171,7 +187,7 @@ export class TwitchSession {
       if (res.status === 401) {
         if (replayed) this.fail('Twitch authorization ended. Sign in again.')
         replayed = true
-        if (access === this.#pair!.access) await this.renew()
+        if (access === this.#pair!.access) await shared(this.renew(), signal)
         continue
       }
       if (!res.ok) {

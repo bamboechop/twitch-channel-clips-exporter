@@ -5,7 +5,11 @@ import { useApp } from '../app/context'
 import { clipTitle, clipDate } from '../library/clips'
 import ClipThumbnail from '../library/ClipThumbnail.vue'
 import IllustratedState from '../ui/IllustratedState.vue'
-const { view } = useApp().review
+const {
+  ask,
+  review: { view, busy },
+} = useApp()
+const retryIndices = computed(() => new Set(view.value.retries.map((r) => r.index)))
 const search = ref(''),
   filter = ref('all')
 const states = computed(() => new Set(view.value.rows.flatMap((row) => row.statuses)))
@@ -57,7 +61,7 @@ const names = { landscape: 'Landscape', portrait: 'Portrait' }
           ><component :is="format === 'portrait' ? Smartphone : Monitor" />{{ names[format] }}</span
         >
       </div>
-      <div v-for="{ clip, statuses } in rows" :key="clip.id" class="result item">
+      <div v-for="{ clip, statuses, indices } in rows" :key="clip.id" class="result item">
         <div class="clip">
           <ClipThumbnail :clip="clip" /><span class="caption"
             ><strong>{{ clipTitle(clip) }}</strong
@@ -77,6 +81,15 @@ const names = { landscape: 'Landscape', portrait: 'Portrait' }
           <template v-else
             ><Check v-if="['Ready', 'Verified', 'Saved'].includes(status)" />{{ status }}</template
           >
+          <button
+            v-if="view.phase === 'results' && retryIndices.has(indices[i])"
+            class="plain row-retry"
+            :disabled="busy"
+            :aria-label="'Retry ' + view.formats[i] + ' · ' + clipTitle(clip)"
+            @click="ask('retry', indices[i])"
+          >
+            Retry
+          </button>
         </span>
       </div>
     </div>

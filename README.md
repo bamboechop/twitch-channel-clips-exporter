@@ -20,9 +20,21 @@ Where supported, use **Choose folder** before starting. The browser may refuse D
 
 If session validation interrupts automatic verification, keep the review open. Once the connection recovers, choose **Finish verification** to check only the outstanding saves in the original folder. Downloading the remaining files also includes those saves in the next verification pass. Neither action downloads an already saved file again.
 
-### Current limits
+## Recovery in the current tab
 
-Receipts, hashes, signed links, directory handles and progress stay in tab memory. Sign-out, reload and the absolute 24-hour session deadline clear them. Keep browser downloads in view after handoff. Phase 4 will add manual folder verification, selective retries, pause, cancel and continuation, offline recovery and full navigation confirmations. For now, review results before leaving. A new review can download the same files again.
+- **Pause** lets the current file finish and interrupts retry and rate-limit waits. **Resume** checks the session and destination and starts fresh speed measurements. The app waits for you even after reconnecting.
+- **Cancel** holds the queue while you decide. The count can change if the current file finishes. Confirm to stop controllable work. Browser downloads already handed off may continue. **Download remaining files** skips completed transfers and leaves earlier failures for a separate retry. Progress for a new batch is shown separately from the overall file count.
+- A running export can resume automatically after a connection loss. The app uses browser connectivity events and checks with Twitch after repeated media network errors. It confirms the session and destination before continuing. Pausing, canceling, discarding the review or ending the session stops automatic recovery.
+- If a folder write fails, restore access or free space in the original folder. Choose **Check folder access**, then explicitly start the remaining files. The check confirms permission and folder access. A subsequent write can still fail if space is insufficient. The destination stays fixed after starting.
+- **Back to library** keeps the library selection and filters. Confirming a return with work at risk discards this export. Starting a new review can download the same clips again. Sign-out also clears the selection. Receipts, hashes, links, folder handles and progress live only in this tab until discarded, reload, sign-out or the 24-hour deadline. A browser may omit its native leave-page warning.
+
+### Verify and retry
+
+For browser downloads, check the browser's own list, confirm downloads have finished, then use **Verify folder** and select the dedicated folder. Firefox and Chromium can show an upload-style directory chooser. The app reads the chosen files locally and sends nothing from that folder. Browser selection can include subfolders. A canceled chooser or an empty selection supplies no evidence. Direct-folder rechecks read files in the original directory.
+
+Renamed files and numbered copies can match. Each file can satisfy one receipt. The app filters by byte length, then compares SHA-256 one file at a time. A nonmatching file at the expected name is a **Mismatch**. An absent match with no such name is **Missing**. An unreadable or stopped manual scan keeps the previous results. **Stop checking** can wait for an in-progress read or digest. Recheck if the folder changes.
+
+Issues appear first in results. Search or filter by status and use **Retry** beside one orientation, or retry all eligible files. Check that you chose the correct folder first. Failed transfers and confirmed missing or mismatched copies are eligible. Unavailable formats, unreadable files and unverified handoffs alone do not trigger downloads. Retry unresolved Twitch checks separately. Direct saves are checked automatically after retries. For browser retries, wait for disk completion and verify again.
 
 ## Development
 
@@ -53,4 +65,4 @@ npm run build
 
 The browser tests mock Twitch authorization, Helix, media and the clip iframe. Use a configured public client ID or set a dummy public ID for a test-only server. To exercise the production build, run `npm run build`, set `PLAYWRIGHT_PRODUCTION=1` in the environment, and run `npm run test:e2e`. Playwright starts a preview on port 5174 for that run. Optional environment overrides are `CHROMIUM_CHANNEL` and `FIREFOX_PATH` for installed Playwright-compatible browsers. Traces, video and automated failure screenshots are disabled.
 
-See the [Phase 3 real-account acceptance checklist](docs/phase-3-acceptance.md), the [Phase 2 real-account acceptance checklist](docs/phase-2-acceptance.md), the [Phase 1 checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).
+See the [Phase 4 recovery checklist](docs/phase-4-acceptance.md), [Phase 3 batch checklist](docs/phase-3-acceptance.md), [Phase 2 library checklist](docs/phase-2-acceptance.md), [Phase 1 checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).

@@ -281,6 +281,15 @@
   max-width: 390px;
   margin: 18px auto 0;
 }
+.transfer-metrics {
+  min-height: 2lh;
+}
+@container (width < 440px) {
+  .transfer-metrics {
+    /* The estimate wraps below the speed on narrow cards. */
+    min-height: 3lh;
+  }
+}
 .guide-view .guide-back {
   margin: 16px auto;
 }
@@ -528,7 +537,6 @@
 }
 .destination strong .plain {
   min-height: 32px;
-  padding: 0;
 }
 .guide-card .file-counts .ghost {
   display: inline-block;
@@ -613,5 +621,51 @@
   }
   .guide-details .clip-scene {
     width: 74px;
+  }
+}
+
+.status:is(.Missing, .Canceled) {
+  color: var(--amber);
+}
+.status:is(.Failed, .Mismatch, .Missing) {
+  flex-wrap: wrap;
+}
+.app .status .row-retry {
+  padding: 0 3px;
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: underline;
+}
+.guide-current .next-clip {
+  margin: 0 auto 10px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.guide-missing {
+  padding: 0 12px;
+  border-block: 1px solid var(--border);
+  text-align: left;
+}
+.guide-missing .clip {
+  padding: 10px 0;
+}
+.guide-missing .clip-scene {
+  width: 72px;
+}
+.guide-card .finished {
+  display: block;
+  margin-top: 12px;
+}
+.guide-card .export-actions button {
+  white-space: normal;
+  flex-grow: 1;
+}
+.guide-card .export-actions .primary {
+  flex: auto;
+}
+@media (max-width: 380px) {
+  .guide-card .export-actions button {
+    font-size: 13px;
+    padding: 0 8px;
   }
 }

@@ -33,7 +33,7 @@ async function write(handle: FileSystemFileHandle, blob: Blob, signal: AbortSign
     // Avoid replacing data added externally while the stream was open.
     if ((await handle.getFile()).size !== 0)
       throw new DestinationError(
-        'Folder writes stopped because a file changed. Use a dedicated empty subfolder.',
+        'Folder writes stopped because a file changed. Stop other writers before continuing.',
       )
     signal.throwIfAborted()
     await writer.close()
@@ -44,8 +44,7 @@ async function write(handle: FileSystemFileHandle, blob: Blob, signal: AbortSign
 }
 
 // Keep the handoff grace period bounded even on very fast connections.
-const pending = new Set<Promise<void>>()
-function handoff(name: string, blob: Blob) {
+function handoff(name: string, blob: Blob, pending: Map<Promise<void>, () => void>) {
   const a = document.createElement('a')
   const url = URL.createObjectURL(blob)
   a.href = url
@@ -55,22 +54,58 @@ function handoff(name: string, blob: Blob) {
     a.click()
   } finally {
     a.remove()
-    const released = new Promise<void>((resolve) =>
-      setTimeout(() => {
-        URL.revokeObjectURL(url)
-        pending.delete(released)
-        resolve()
-      }, 1500),
-    )
-    pending.add(released)
+    let resolve!: () => void
+    const released = new Promise<void>((done) => {
+      resolve = done
+    })
+    const timer = setTimeout(revoke, 1500)
+    function revoke() {
+      clearTimeout(timer)
+      URL.revokeObjectURL(url)
+      pending.delete(released)
+      resolve()
+    }
+    pending.set(released, revoke)
   }
 }
 
 export class Destination {
   private used = new Set<string>()
+  private pending = new Map<Promise<void>, () => void>()
   constructor(readonly folder?: FileSystemDirectoryHandle) {}
+  dispose() {
+    for (const release of this.pending.values()) release()
+    this.used.clear()
+  }
+  async check(request = false) {
+    const folder = this.folder as
+      | (FileSystemDirectoryHandle & {
+          queryPermission?(options: { mode: 'readwrite' }): Promise<PermissionState>
+          requestPermission?(options: { mode: 'readwrite' }): Promise<PermissionState>
+          keys?(): AsyncIterableIterator<string>
+        })
+      | undefined
+    if (!folder) return
+    try {
+      const permission = request
+        ? (folder.requestPermission ?? folder.queryPermission)
+        : folder.queryPermission
+      if (permission && (await permission.call(folder, { mode: 'readwrite' })) !== 'granted')
+        throw Error()
+      // Check the handle still resolves without creating a test file.
+      if (folder.keys)
+        for await (const name of folder.keys()) {
+          if (name) break
+        }
+    } catch {
+      throw new DestinationError(
+        'Can’t access this folder. Restore read and write access to the original folder and check again.',
+      )
+    }
+  }
   async save(blob: Blob, receipt: Receipt, signal: AbortSignal, ready: () => Promise<void>) {
-    if (!this.folder && pending.size >= 4) await Promise.race(pending)
+    if (!this.folder && this.pending.size >= 4) await Promise.race(this.pending.keys())
+    signal.throwIfAborted()
     await ready()
     const base = receipt.filename
     for (let i = 0; ; i++) {
@@ -82,16 +117,19 @@ export class Destination {
         try {
           const handle = await reserve(this.folder, name, signal)
           if (!handle) continue
+          signal.throwIfAborted()
           await ready()
           await write(handle, blob, signal)
         } catch (error) {
           signal.throwIfAborted()
           if (error instanceof ServiceError) throw error
-          throw new DestinationError(
-            'Folder writes stopped. Check write access and free space. Try a dedicated empty subfolder such as Desktop › Clips.',
-          )
+          if (error instanceof DOMException && error.name === 'QuotaExceededError')
+            throw new DestinationError(
+              'There isn’t enough free space. Free up space before continuing.',
+            )
+          throw new DestinationError('Folder writes stopped. Check write access and free space.')
         }
-      } else handoff(name, blob)
+      } else handoff(name, blob, this.pending)
       this.used.add(key)
       return { ...receipt, filename: name }
     }

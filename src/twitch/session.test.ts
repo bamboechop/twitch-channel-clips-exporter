@@ -186,6 +186,27 @@ describe('Twitch session', () => {
     await checks
     expect(calls).toHaveLength(initial + 3)
   })
+  it.each(['pause', 'cancel'] as const)(
+    'interrupts a signed link rate-limit wait on %s',
+    async (action) => {
+      await login()
+      const clip = await firstClip(s)
+      links = [{ clip_id: clip.id, landscape_download_url: 'https://example.test/clip' }]
+      const engine = new ExportReview(s, [clip], 'landscape')
+      await engine.check()
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(new Response(null, { status: 403 }))
+        .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      const run = engine.send()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(vi.getTimerCount()).toBe(1)
+      engine[action]()
+      await run
+      expect(vi.getTimerCount()).toBe(0)
+      expect(engine.remaining).toHaveLength(1)
+      expect(engine.phase).toBe(action === 'pause' ? 'paused' : 'canceled')
+    },
+  )
   it('uses the reset header and cancels rate-limit waits', async () => {
     await login()
     const reset = Math.floor(Date.now() / 1000) + 2

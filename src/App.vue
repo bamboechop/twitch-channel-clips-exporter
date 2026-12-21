@@ -1,20 +1,28 @@
 <script setup lang="ts">
 import { provideApp } from './app/context'
+import ExportConfirmation from './app/ExportConfirmation.vue'
 import HeaderBar from './ui/HeaderBar.vue'
 import LandingPage from './ui/LandingPage.vue'
 import IllustratedState from './ui/IllustratedState.vue'
 import LibraryView from './library/LibraryView.vue'
 import ReviewView from './export/ReviewView.vue'
-const { screen, connect, cancelSignIn, reset, error, connection, expiring } = provideApp()
+const { screen, review, connect, cancelSignIn, reset, confirmation, error, connection, expiring } =
+  provideApp()
 </script>
 <template>
   <div class="app" :class="{ 'signed-out': screen === 'welcome' }">
-    <HeaderBar />
+    <HeaderBar /><ExportConfirmation v-if="confirmation" />
     <p v-if="expiring" role="alert">
       Your session ends within five minutes. Active exports will stop and this tab’s progress will
       be cleared.
     </p>
-    <p v-if="connection" role="status">{{ connection }}</p>
+    <p
+      v-if="connection && review.view.value?.phase !== 'offline'"
+      role="status"
+      class="connection-note"
+    >
+      {{ connection }}
+    </p>
     <LandingPage v-if="screen === 'welcome'" @connect="connect" /><IllustratedState
       v-else-if="screen === 'connecting'"
       kind="Loading"
@@ -34,3 +42,11 @@ const { screen, connect, cancelSignIn, reset, error, connection, expiring } = pr
     </template>
   </div>
 </template>
+<style scoped>
+.connection-note {
+  color: var(--amber);
+  margin: 12px auto;
+  text-align: center;
+  width: 94%;
+}
+</style>
