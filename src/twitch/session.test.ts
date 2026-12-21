@@ -157,7 +157,7 @@ describe('Twitch session', () => {
     foreign = true
     await expect(firstClip(s)).rejects.toThrow('outside')
     await expect(
-      new ExportReview(s, { broadcaster_id: 'foreign' } as Clip).check(),
+      new ExportReview(s, [{ broadcaster_id: 'foreign' } as Clip], 'both').check(),
     ).rejects.toThrow('your channel')
   })
   it('uses the reset header and cancels rate-limit waits', async () => {
@@ -201,8 +201,9 @@ describe('Twitch session', () => {
   it('separates unavailable formats from an omitted clip', async () => {
     await login()
     const clip = (await firstClip(s))!
-    const review = new ExportReview(s, clip)
-    await expect(review.check()).rejects.toThrow('omitted')
+    const review = new ExportReview(s, [clip], 'both')
+    await review.check()
+    expect(review.jobs.map((j) => j.availability)).toEqual(['Could not check', 'Could not check'])
     links = [
       {
         clip_id: 'one',
@@ -211,11 +212,15 @@ describe('Twitch session', () => {
       },
     ]
     vi.advanceTimersByTime(650)
-    expect(await review.check()).toEqual(['portrait'])
+    await review.check()
+    expect(review.jobs.map((j) => j.availability)).toEqual(['Unavailable', 'Ready'])
     links = []
     vi.advanceTimersByTime(650)
-    await expect(review.check()).rejects.toThrow('omitted')
-    expect(review.formats).toBeUndefined()
-    await expect(review.send('portrait')).rejects.toThrow('unavailable')
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 403 }))
+    await review.send()
+    expect(review.jobs.map((j) => j.availability)).toEqual(['Could not check', 'Could not check'])
+    const calls = vi.mocked(fetch).mock.calls.length
+    await review.send()
+    expect(fetch).toHaveBeenCalledTimes(calls)
   })
 })
