@@ -128,3 +128,15 @@ async function receive(
   if ((await blob.slice(4, 8).text()) !== 'ftyp') throw new ServiceError('Unexpected media format.')
   return { blob, header: response.headers.get('content-disposition') }
 }
+
+export async function verifySavedFile(
+  folder: FileSystemDirectoryHandle,
+  receipt: Receipt,
+  signal: AbortSignal,
+) {
+  const handle = await folder.getFileHandle(receipt.filename)
+  signal.throwIfAborted()
+  const file = await handle.getFile()
+  signal.throwIfAborted()
+  return verify(file, receipt)
+}

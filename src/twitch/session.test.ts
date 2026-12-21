@@ -160,6 +160,32 @@ describe('Twitch session', () => {
       new ExportReview(s, [{ broadcaster_id: 'foreign' } as Clip], 'both').check(),
     ).rejects.toThrow('your channel')
   })
+  it('paces concurrent download checks and honors exhausted buckets even on success', async () => {
+    await login()
+    const params = new URLSearchParams({
+      broadcaster_id: 'owner',
+      editor_id: 'owner',
+      clip_id: 'one',
+    })
+    const lookup = () => s.get('clips/downloads', params)
+    const calls = vi.mocked(fetch).mock.calls
+    const initial = calls.length
+    const reset = Date.now() / 1000 + 3
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json(
+        { data: [] },
+        { headers: { 'Ratelimit-Remaining': '0', 'Ratelimit-Reset': String(reset) } },
+      ),
+    )
+    const checks = Promise.all([lookup(), lookup(), lookup()])
+    await vi.advanceTimersByTimeAsync(3099)
+    expect(calls).toHaveLength(initial + 1)
+    await vi.advanceTimersByTimeAsync(650)
+    expect(calls).toHaveLength(initial + 2)
+    await vi.advanceTimersByTimeAsync(1)
+    await checks
+    expect(calls).toHaveLength(initial + 3)
+  })
   it('uses the reset header and cancels rate-limit waits', async () => {
     await login()
     const reset = Math.floor(Date.now() / 1000) + 2

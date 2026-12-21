@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { Clip } from '../library/clips'
 import Scene from '../library/ClipThumbnail.vue'
-const { selection } = defineProps<{ selection: Clip[] }>()
+const { selection } = defineProps<{ selection: readonly Clip[] }>()
 const pinned = ref(false)
 const cards = computed(() => {
   const clips = selection.slice(0, 5)

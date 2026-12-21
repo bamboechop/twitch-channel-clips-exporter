@@ -1,4 +1,4 @@
-html:has(.library-page) {
+html:has(.library-page):not(:has(.export-view)) {
   scrollbar-gutter: stable;
 }
 .browse-tools .toolbar {

@@ -26,6 +26,7 @@ const verifying = computed(() => v.value.phase === 'verify')
 const partial = computed(
   () =>
     !!(
+      v.value.saved > v.value.verified ||
       v.value.failed ||
       v.value.mismatched ||
       v.value.unresolved ||
@@ -35,27 +36,26 @@ const partial = computed(
     ),
 )
 const verified = computed(() => !!v.value.verified && !v.value.unverified && !partial.value)
-const step = computed(() => (!v.value.started ? 1 : downloading.value ? 2 : 3))
+const step = computed(() => (!v.value?.started ? 1 : downloading.value ? 2 : 3))
+function complete(index: number) {
+  const result = v.value
+  if (index === 0) return result.started && !result.unresolved && !checking.value
+  if (index === 1)
+    return step.value === 3 && !(result.failed || result.ready || result.blocked || result.lost)
+  return verified.value && !verifying.value && !checking.value
+}
 const percent = computed(() =>
   Math.min(99, Math.floor((100 * (v.value.done + (metrics.value.fraction || 0))) / v.value.total)),
 )
-const title = computed(() =>
-  !v.value.started
-    ? 'Review export'
-    : checking.value
-      ? 'Checking formats'
-      : downloading.value
-        ? 'Downloading files'
-        : verifying.value
-          ? 'Checking your folder'
-          : partial.value
-            ? 'Export incomplete'
-            : verified.value
-              ? 'Files verified'
-              : v.value.sent
-                ? 'Sent to browser'
-                : 'Files saved',
-)
+const title = computed(() => {
+  if (!v.value.started) return 'Review export'
+  if (checking.value) return 'Checking formats'
+  if (downloading.value) return 'Downloading files'
+  if (verifying.value) return 'Checking your folder'
+  if (partial.value) return 'Export incomplete'
+  if (verified.value) return v.value.verified === 1 ? 'File verified' : 'Files verified'
+  return v.value.sent ? 'Sent to browser' : 'Files saved'
+})
 const heading = ref<HTMLElement>()
 onMounted(() => heading.value?.focus({ preventScroll: true }))
 watch(step, async () => {
@@ -89,16 +89,11 @@ function picked(event: Event) {
             :aria-current="i + 1 === step ? 'step' : undefined"
             :class="{
               reached: i < step,
-              complete:
-                verified || (i + 1 < step && (i === 0 || !(v.failed || v.ready || v.blocked))),
+              complete: complete(i),
             }"
           >
             <span
-              ><Check
-                v-if="
-                  verified || (i + 1 < step && (i === 0 || !(v.failed || v.ready || v.blocked)))
-                "
-              /><template v-else>{{ i + 1 }}</template></span
+              ><Check v-if="complete(i)" /><template v-else>{{ i + 1 }}</template></span
             >{{ label }}
           </li>
         </ol>
@@ -131,7 +126,7 @@ function picked(event: Event) {
               >{{ qty(v.ready) }} from {{ qty(v.clips.length, 'clip') }}</template
             >
             <template v-else
-              >{{ v.sent + v.saved }} of {{ qty(v.sent + v.saved + v.failed + v.ready) }}
+              >{{ v.sent + v.saved }} of {{ qty(v.sent + v.saved + v.failed + v.ready + v.lost) }}
               {{ folderName ? 'saved' : 'sent to browser' }}</template
             >
           </p>

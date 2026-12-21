@@ -43,8 +43,9 @@ export class Progress {
     } else this.samples = []
   }
   read(now: number, remaining: readonly Orientation[]) {
-    if (!this.active || !this.bytes || now - this.last >= stall) return {}
+    if (!this.active || !this.bytes) return {}
     const fraction = this.length ? Math.min(1, this.bytes / this.length) : undefined
+    if (now - this.last >= stall) return { fraction }
     const samples = this.samples.filter((s) => s.ms >= 500)
     if (!samples.length) return { fraction }
     const speed =

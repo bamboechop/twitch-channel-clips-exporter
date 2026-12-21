@@ -19,6 +19,7 @@ function present(engine: ExportReview) {
     statuses: formats.map((_, k) => status(jobs[i * formats.length + k])),
   }))
   const ready = jobs.filter(eligible)
+  const lost = jobs.filter((j) => j.scheduled && j.availability !== 'Ready').length
   const unavailable = jobs.filter((j) => j.availability === 'Unavailable')
   const unresolved = rows.filter((r) => r.statuses.includes('Could not check')).length
   const checking = rows.filter((r) => r.statuses.includes('Checking')).length
@@ -56,7 +57,12 @@ function present(engine: ExportReview) {
     current: current && { clip: current.clip, format: current.format },
     retrying: engine.retrying,
     blocked: engine.blocked,
-    issue: engine.issue,
+    lost,
+    issue:
+      engine.issue ||
+      (lost
+        ? 'Some links changed. Twitch marked a format unavailable or could not confirm it.'
+        : ''),
     started: !!engine.batch.length,
   }
 }
@@ -68,6 +74,7 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
   const error = ref('')
   const folderName = ref('')
   const denied = ref(false)
+  const pickerHint = ref(false)
   const pick = directoryPicker()
   let folder: FileSystemDirectoryHandle | undefined
   let request: { engine: ExportReview; session: TwitchSession } | undefined
@@ -78,7 +85,7 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
     view.value = request = folder = undefined
     folderName.value = error.value = ''
     metrics.value = {}
-    denied.value = busy.value = false
+    pickerHint.value = denied.value = busy.value = false
   }
   async function run(task: (engine: ExportReview, session: TwitchSession) => Promise<void>) {
     const current = request
@@ -108,17 +115,27 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
   function open(session: TwitchSession, clips: Clip[], format: Format) {
     if (request) return
     const engine = new ExportReview(session, clips, format, () => {
-      if (request?.engine === engine) view.value = present(engine)
+      if (request?.engine === engine) {
+        metrics.value = {}
+        view.value = present(engine)
+      }
     })
     request = { engine, session }
     view.value = present(engine)
     return check()
   }
+  const atRisk = computed(() => {
+    const state = view.value
+    return (
+      !!state?.started &&
+      !!(state.unverified || state.unresolved || state.failed || state.ready || state.lost)
+    )
+  })
   function back() {
     if (
       busy.value ||
-      (view.value?.unverified &&
-        !window.confirm('Return to the library and discard unverified download receipts?'))
+      (atRisk.value &&
+        !window.confirm('Return to the library and discard export progress and receipts?'))
     )
       return false
     reset()
@@ -131,20 +148,20 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
         const handle = await pick({ mode: 'readwrite' })
         if (request?.engine !== engine) return
         session.guard()
+        pickerHint.value = false
         folder = handle
         folderName.value = handle.name
         denied.value = false
       } catch (cause) {
-        if (
-          request?.engine === engine &&
-          !(cause instanceof DOMException && cause.name === 'AbortError')
-        )
-          denied.value = true
+        if (request?.engine !== engine) return
+        if (cause instanceof DOMException && cause.name === 'AbortError') pickerHint.value = true
+        else denied.value = true
       }
     })
   }
   function browser() {
     if (busy.value || view.value?.started) return
+    pickerHint.value = false
     folder = undefined
     folderName.value = ''
     denied.value = false
@@ -175,7 +192,7 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
     e.returnValue = ''
   }
   watch(
-    () => busy.value || !!view.value?.unverified,
+    () => busy.value || atRisk.value,
     (atRisk) => {
       if (atRisk) window.addEventListener('beforeunload', warnBeforeUnload)
       else window.removeEventListener('beforeunload', warnBeforeUnload)
@@ -188,12 +205,13 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
   })
   return {
     active: computed(() => !!view.value),
-    view: computed(() => view.value!),
+    view: computed(() => (view.value && readonly(view.value))!),
     metrics: readonly(metrics),
     busy: readonly(busy),
     error: readonly(error),
     folderName: readonly(folderName),
     denied: readonly(denied),
+    pickerHint: readonly(pickerHint),
     supportsFolder: !!pick,
     open,
     reset,

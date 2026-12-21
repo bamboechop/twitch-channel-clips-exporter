@@ -30,6 +30,12 @@ async function write(handle: FileSystemFileHandle, blob: Blob, signal: AbortSign
     signal.throwIfAborted()
     await writer.write(blob)
     signal.throwIfAborted()
+    // Avoid replacing data added externally while the stream was open.
+    if ((await handle.getFile()).size !== 0)
+      throw new DestinationError(
+        'Folder writes stopped because a file changed. Use a dedicated empty subfolder.',
+      )
+    signal.throwIfAborted()
     await writer.close()
   } catch (error) {
     await writer.abort().catch(() => {})

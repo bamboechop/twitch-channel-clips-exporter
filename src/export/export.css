@@ -360,7 +360,7 @@
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
 }
-.app .guide-icon svg {
+.app .guide-card .guide-icon svg {
   width: 36px;
   height: 36px;
 }
@@ -517,10 +517,11 @@
   color: var(--faint);
 }
 .destination summary,
-.destination .plain {
+.guide-card .destination .plain {
   color: var(--accent);
 }
 .destination strong .plain {
+  min-height: 32px;
   padding: 0;
 }
 .guide-card .file-counts .ghost {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FolderOpen, FolderLock } from '@lucide/vue'
 import { useApp } from '../app/context'
-const { supportsFolder, folderName, denied, busy, choose, browser } = useApp().review
+const { supportsFolder, folderName, pickerHint, denied, busy, choose, browser } = useApp().review
 const path = /Firefox\//.test(navigator.userAgent)
   ? 'Firefox Settings › General › Files and Applications › Downloads'
   : /Edg\//.test(navigator.userAgent)
@@ -29,6 +29,10 @@ const path = /Firefox\//.test(navigator.userAgent)
           {{ folderName ? 'Change folder' : 'Choose folder' }}
         </button></strong
       >
+      <p v-if="pickerHint" role="status">
+        Destination unchanged. If your browser blocked a protected folder, try an empty subfolder
+        such as Desktop › Clips.
+      </p>
       <template v-if="folderName">
         <p>Each MP4 will be saved here and verified locally. Existing files are kept.</p>
         <button class="plain" :disabled="busy" @click="browser">Use browser downloads</button>

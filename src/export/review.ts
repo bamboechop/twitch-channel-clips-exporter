@@ -5,7 +5,7 @@ import {
   download,
   RejectedLink,
   TransientTransfer,
-  verify,
+  verifySavedFile,
   type Orientation,
   type Receipt,
 } from '../files/download'
@@ -21,11 +21,13 @@ export interface Job {
   availability: 'Checking' | 'Ready' | 'Unavailable' | 'Could not check'
   transfer: 'Pending' | 'Downloading' | 'Failed' | 'Sent to browser' | 'Saved'
   verification: 'Unchecked' | 'Verified' | 'Mismatch' | 'Unreadable'
+  scheduled?: boolean
   receipt?: Receipt
 }
 export function eligible(job: Job) {
   return job.availability === 'Ready' && job.transfer === 'Pending'
 }
+class SessionUnavailable extends ServiceError {}
 const waits = [2000, 5000, 15000]
 export class ExportReview {
   readonly clips: Clip[]
@@ -75,7 +77,14 @@ export class ExportReview {
   }
   private async ready() {
     this.guard()
-    await this.session.ready()
+    try {
+      await this.session.ready()
+    } catch {
+      this.guard()
+      throw new SessionUnavailable(
+        'Could not validate this session. Check your connection before downloading more files.',
+      )
+    }
     this.guard()
   }
   private async lookup(clips: Clip[], targets: Job[]) {
@@ -178,13 +187,12 @@ export class ExportReview {
       } catch (error) {
         this.guard()
         this.#progress.finish(job.format)
+        if (error instanceof SessionUnavailable) throw error
         if (error instanceof RejectedLink && !renewed) {
           renewed = true
           await this.refresh(index)
           if (!this.#links.has(job)) {
             job.transfer = 'Pending'
-            this.issue =
-              'Some links changed. Twitch marked a format unavailable or could not confirm it.'
             return
           }
           continue
@@ -212,11 +220,7 @@ export class ExportReview {
       await this.ready()
       const receipt = job.receipt!
       try {
-        const handle = await folder.getFileHandle(receipt.filename)
-        this.guard()
-        const file = await handle.getFile()
-        this.guard()
-        const match = await verify(file, receipt)
+        const match = await verifySavedFile(folder, receipt, this.#signal)
         this.guard()
         job.verification = match ? 'Verified' : 'Mismatch'
       } catch {
@@ -233,6 +237,7 @@ export class ExportReview {
     const batch = this.jobs.filter(eligible)
     if (!batch.length) return
     const destination = (this.#destination ??= new Destination(folder))
+    for (const job of batch) job.scheduled = true
     this.batch = batch
     this.done = this.checkedFiles = 0
     this.issue = ''
@@ -243,7 +248,6 @@ export class ExportReview {
         this.guard()
         if (eligible(job)) {
           this.current = job
-          this.changed()
           try {
             await this.transfer(job, index, destination)
           } catch (error) {

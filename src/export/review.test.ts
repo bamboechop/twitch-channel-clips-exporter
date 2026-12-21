@@ -194,3 +194,59 @@ it('measures active bytes, hides stalled samples and estimates each remaining fo
   p.update(9000, 3900)
   expect(p.read(9000, ['portrait']).seconds).toBeUndefined()
 })
+
+it('stops on a failed write, verifies earlier saves once and reports a same-size mismatch', async () => {
+  const { engine, fetch, save } = setup(4)
+  save.mockRestore()
+  const operations: string[] = []
+  const files = new Map<string, Blob>()
+  const folder = {
+    async getFileHandle(name: string, options?: { create: boolean }) {
+      if (!files.has(name)) {
+        if (!options?.create) throw new DOMException('missing', 'NotFoundError')
+        files.set(name, new Blob())
+      }
+      return {
+        async getFile() {
+          const file = files.get(name)!
+          if (file.size) {
+            operations.push('verify')
+            if (name.includes('clip-0001')) return new File(['0000ftypxxxx'], name)
+          }
+          return new File([file], name)
+        },
+        async createWritable() {
+          let incoming: Blob
+          return {
+            async write(data: Blob) {
+              incoming = data
+            },
+            async close() {
+              if (name.includes('clip-0002')) throw new DOMException('full', 'QuotaExceededError')
+              operations.push('save')
+              files.set(name, incoming)
+            },
+            async abort() {
+              operations.push('abort')
+            },
+          }
+        },
+      }
+    },
+  } as unknown as FileSystemDirectoryHandle
+  await engine.check()
+  await engine.send(folder)
+  await engine.send()
+  expect(engine.blocked).toBe(true)
+  expect(engine.issue).toContain('free space')
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(operations).toEqual(['save', 'save', 'abort', 'verify', 'verify'])
+  expect(engine.jobs.map((j) => j.transfer)).toEqual(['Saved', 'Saved', 'Failed', 'Pending'])
+  expect(engine.jobs.map((j) => j.verification)).toEqual([
+    'Verified',
+    'Mismatch',
+    'Unchecked',
+    'Unchecked',
+  ])
+  expect(engine.jobs[2].receipt).toBeUndefined()
+})
