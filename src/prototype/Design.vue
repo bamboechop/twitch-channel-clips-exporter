@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// Which workflow fits the table? Compare /?variant=A|B|C&step=review.
+// Compare signed-out pages at /?variant=A|B|C. Every sign-in opens the same sample library.
 import { ref, computed, watch } from 'vue'
 import {
   ArrowRight,
+  ArrowUpRight,
+  LogOut,
   ArrowUpDown,
   CalendarDays,
   Check,
@@ -15,15 +17,15 @@ import {
   X,
 } from '@lucide/vue'
 import LibraryTable from './VariantA.vue'
-import QueueView from './QueueView.vue'
+import LandingPage from './LandingPage.vue'
 import GuideView from './GuideView.vue'
-import DrawerView from './DrawerView.vue'
 import { createFlow, qty } from './exportDemo'
 import Scene from './Scene.vue'
 import PrototypeSwitcher from './PrototypeSwitcher.vue'
 import { clips, steps, type Clip } from './fixtures'
 import './prototype.css'
 import './export.css'
+import './landing.css'
 document.title = 'Channel Clips Exporter · UI prototype'
 
 const variant = ref(
@@ -46,14 +48,15 @@ const selection = computed(() => clips.filter((c) => chosen.value.has(c.id)))
 const n = computed(() => chosen.value.size)
 
 const f = createFlow(selection, mode)
-const drawer = computed(() => variant.value === 2 && f.page !== 0)
+const welcome = ref(['welcome', null].includes(new URLSearchParams(location.search).get('step')))
+const screen = computed(() => (welcome.value ? -1 : f.page))
 const noun = computed(() => qty(n.value, 'clip'))
-watch([variant, () => f.page], ([v, page]) => {
+watch([variant, screen], ([v, page]) => {
   const url = new URL(location.href)
   url.searchParams.set('variant', 'ABC'[v])
-  url.searchParams.set('step', steps[page])
+  url.searchParams.set('step', steps[page] ?? 'welcome')
   history.replaceState(null, '', url)
-  if (v !== 2) window.scrollTo(0, 0)
+  window.scrollTo(0, 0)
 })
 const filtered = computed(() =>
   clips
@@ -111,6 +114,8 @@ function open(c: Clip) {
 }
 
 function demo(page: number) {
+  if (page === -1) return reset()
+  welcome.value = false
   if (page && !f.total) {
     chosen.value = new Set(clips.map((c) => c.id))
     mode.value = 2
@@ -118,6 +123,7 @@ function demo(page: number) {
   f.go(page)
 }
 function reset() {
+  welcome.value = true
   resetFilters()
   chosen.value = new Set(clips.map((c) => c.id))
   mode.value = 2
@@ -128,8 +134,8 @@ function reset() {
 }
 </script>
 <template>
-  <div class="proto layout0" :class="{ 'drawer-open': drawer }">
-    <header class="top" :inert="drawer">
+  <div class="proto layout0" :class="{ 'signed-out': welcome }">
+    <header class="top">
       <div class="container">
         <div class="wordmark">
           <svg width="35" height="35" viewBox="0 0 36 36" fill="none" aria-hidden="true">
@@ -145,14 +151,27 @@ function reset() {
             /></svg
           >Channel Clips Exporter
         </div>
-        <div class="account">
+        <div v-if="welcome" class="welcome-links">
+          <button class="plain" @click="help?.showModal()">How it works</button>
+          <a
+            href="https://github.com/bamboechop/twitch-channel-clips-exporter"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub <ArrowUpRight
+          /></a>
+        </div>
+        <div v-else class="account">
           <button class="plain" @click="help?.showModal()">How it works</button><i></i
           ><b class="avatar">B</b><strong>bamboechop</strong>
+          <button class="plain sign-out" aria-label="Sign out" title="Sign out" @click="reset">
+            <LogOut />
+          </button>
         </div>
       </div>
     </header>
 
-    <main v-if="!f.page || drawer" class="container" :inert="drawer">
+    <LandingPage v-if="welcome" :variant="variant" @connect="demo(0)" />
+    <main v-else-if="!f.page" class="container">
       <div class="pageTitle library-title">
         <h1>
           Clip library <span>{{ clips.length }}</span>
@@ -296,8 +315,8 @@ function reset() {
         No matching clips. <button @click="resetFilters">Clear filters</button>
       </div>
     </main>
-    <div v-if="f.page" class="export-view" :class="{ issue: f.page === 4, success: f.page === 5 }">
-      <component :is="[QueueView, GuideView, DrawerView][variant]" :f="f" />
+    <div v-else class="export-view" :class="{ issue: f.page === 4, success: f.page === 5 }">
+      <GuideView :f="f" />
     </div>
     <dialog ref="modal">
       <div class="line">
@@ -316,25 +335,25 @@ function reset() {
     </dialog>
     <dialog ref="help">
       <div class="line">
-        <strong>About this prototype</strong
+        <strong>How it works</strong
         ><button class="plain" @click="help?.close()" aria-label="Close"><X /></button>
       </div>
       <p>
-        Select Review export, then use the arrow keys to compare the queue, guide and drawer. Your
-        selection, destination and progress carry over.
+        Sign in as the channel owner. Select clips from your own channel, choose landscape, portrait
+        or both, and review the available videos.
       </p>
       <p>
-        This design uses sample data. Portrait counts are simulated. The live app will check
-        availability when you review the export.
+        Save each video as a separate file. After the downloads finish, check the folder locally and
+        retry any missing files.
       </p>
       <p>
-        Use the screen menu below to try the missing-file recovery flow. No real clips are
-        downloaded and no folders are read.
+        This prototype simulates Twitch sign-in and downloads with sample clips. It never connects
+        to your account or reads your folders.
       </p>
     </dialog>
     <PrototypeSwitcher
       :variant="variant"
-      :stage="f.page"
+      :stage="screen"
       @layout="variant = $event"
       @scene="demo"
       @reset="reset"

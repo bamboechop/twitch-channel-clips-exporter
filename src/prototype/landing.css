@@ -1,0 +1,433 @@
+.proto.signed-out {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-bottom: 0;
+}
+.welcome-links,
+.welcome-links a,
+.landing footer,
+.landing .connect-area,
+.landing .sample-top,
+.sample-clip,
+.sample-count,
+.sample-count span,
+.scene-login li {
+  display: flex;
+  align-items: center;
+}
+.welcome-links {
+  gap: 28px;
+  font-size: 14px;
+}
+.welcome-links a {
+  gap: 3px;
+  color: #dedde9;
+  text-decoration: none;
+  font-weight: 600;
+}
+.welcome-links a:hover {
+  color: var(--accent);
+}
+.landing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  --lavender: #b895ff;
+}
+.landing h1 {
+  display: block;
+  font-size: clamp(42px, 4.6vw, 76px);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1.07;
+  text-wrap: balance;
+}
+.landing h1 em {
+  color: var(--lavender);
+  font-style: normal;
+}
+.landing h1 + p {
+  color: #bebcc9;
+  font-size: clamp(17px, 1.3vw, 20px);
+  line-height: 1.55;
+  text-wrap: pretty;
+  margin-top: 22px;
+}
+.landing .connect-area {
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 32px;
+}
+.proto .landing .twitch-connect {
+  background: #883def;
+  color: white;
+  min-height: 54px;
+  padding-inline: 34px;
+  font-size: 17px;
+  font-weight: 650;
+  border-radius: 11px;
+  gap: 12px;
+  box-shadow:
+    inset 0 1px 0 #ffffff17,
+    0 6px 24px #6a34d12e;
+  transition: background 0.16s;
+}
+.proto .landing .twitch-connect:hover {
+  background: #7732da;
+}
+.proto .landing .twitch-connect svg {
+  width: 22px;
+  height: 22px;
+}
+.proto .permission-toggle {
+  font-size: 13px;
+  font-weight: 450;
+  gap: 6px;
+  color: #afadbf;
+  white-space: normal;
+  text-align: left;
+}
+.proto .permission-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+.permission-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.landing #permission-info {
+  font-size: 14px;
+  max-width: 440px;
+  margin-top: -5px;
+  color: #c2bfce;
+  line-height: 1.55;
+}
+.landing footer {
+  padding: 10px 20px 88px;
+  gap: 12px;
+  justify-content: center;
+  color: #a6a4b3;
+  font-size: 13px;
+  flex-wrap: wrap;
+  text-align: center;
+}
+.landing footer span + span::before {
+  content: '·';
+  margin-right: 12px;
+}
+.landing-0 {
+  background: radial-gradient(ellipse at 50% 37%, #30204870, transparent 58%);
+}
+.welcome-simple {
+  width: min(94%, 1060px);
+  margin: auto;
+  text-align: center;
+  padding: clamp(42px, 7vh, 88px) 0;
+}
+.welcome-simple h1 + p {
+  max-width: 570px;
+  margin-inline: auto;
+}
+.welcome-fan {
+  container-type: inline-size;
+  width: min(95%, 760px);
+  margin: 0 auto 46px;
+}
+.welcome-fan .pile,
+.welcome-fan .pile:hover {
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  border: 0;
+}
+.welcome-fan .pile .scene {
+  width: min(22cqw, 170px);
+  border-radius: 11px;
+  box-shadow:
+    0 0 0 3px #20182d,
+    0 12px 32px #0006;
+}
+.welcome-sample {
+  margin: auto;
+  width: min(90%, 1170px);
+  padding: 56px 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(425px, 0.96fr);
+  gap: clamp(40px, 6vw, 110px);
+  align-items: center;
+}
+.welcome-sample h1 {
+  font-size: clamp(44px, 5vw, 76px);
+}
+.welcome-sample h1 + p {
+  max-width: 480px;
+}
+.welcome-sample .connect-area {
+  align-items: start;
+}
+.landing-1 {
+  background: radial-gradient(ellipse at 73% 45%, #45277866, transparent 47%);
+}
+.sample-picker {
+  border: 1px solid #423953;
+  box-shadow: 0 30px 75px #08080ca8;
+  background: #1b1a22;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.sample-top {
+  justify-content: space-between;
+  padding: 20px 24px 12px;
+}
+.sample-top h2 {
+  font-size: 18px;
+}
+.sample-top button.plain {
+  font-size: 13px;
+  color: var(--lavender);
+}
+.sample-clip {
+  cursor: pointer;
+  gap: 16px;
+  padding: 12px 24px;
+}
+.sample-clip:hover {
+  background: #26232f;
+}
+.sample-clip .scene {
+  width: clamp(88px, 8.5vw, 120px);
+}
+.sample-clip:has(input:not(:checked)) > span {
+  opacity: 0.55;
+}
+.sample-clip strong {
+  display: block;
+  font-size: 15px;
+}
+.sample-clip span:not(.scene) small {
+  display: block;
+  font-size: 13px;
+  color: #b8b5c5;
+  margin-top: 3px;
+}
+.sample-formats {
+  display: flex;
+  gap: 6px;
+  margin: 12px 24px 22px;
+}
+.sample-formats button {
+  flex: 1;
+  padding: 0 6px;
+  font-size: 13px;
+  gap: 6px;
+}
+.sample-formats button[aria-pressed='true'] {
+  background: #372656;
+  border-color: #9061ed;
+  color: #dfcfff;
+}
+.sample-count {
+  background: #221f2f;
+  border-top: 1px solid #3c364d;
+  padding: 18px 24px;
+  justify-content: space-between;
+}
+.sample-count span {
+  gap: 10px;
+  color: #d4cbeb;
+}
+.sample-count strong {
+  font-size: 17px;
+}
+.welcome-scene {
+  display: grid;
+  place-items: center;
+  padding: 44px 0;
+  flex: 1;
+}
+.proto .landing svg.valley {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  stroke-width: 1;
+}
+.landing-2 {
+  background: #17152d;
+}
+.landing-2:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(transparent 62%, #0e0e1a 98%);
+}
+.scene-login {
+  width: min(92%, 460px);
+  padding: 38px 38px 26px;
+  background: #14131cf7;
+  border: 1px solid #ffffff2b;
+  border-radius: 22px;
+  text-align: center;
+  box-shadow: 0 24px 88px #0f09297d;
+}
+.scene-login h1 {
+  font-size: clamp(26px, 3vw, 33px);
+  letter-spacing: -0.038em;
+}
+.scene-login h1 + p {
+  font-size: 16px;
+  margin-top: 12px;
+}
+.scene-login ul {
+  display: grid;
+  gap: 17px;
+  margin: 26px 0 0;
+  padding: 24px 0 0;
+  border-top: 1px solid #ffffff1a;
+  text-align: left;
+}
+.scene-login li {
+  gap: 13px;
+  font-size: 15px;
+  color: #e3e1ed;
+}
+.proto .scene-login li svg {
+  color: var(--lavender);
+  width: 20px;
+  height: 20px;
+}
+.scene-login .twitch-connect {
+  width: 100%;
+}
+.scene-login #permission-info {
+  text-align: left;
+}
+@media (max-width: 920px) {
+  .welcome-sample {
+    grid-template-columns: minmax(0, 540px);
+    justify-content: center;
+    gap: 36px;
+    padding: 42px 0;
+    text-align: center;
+  }
+  .welcome-sample .connect-area {
+    align-items: center;
+  }
+  .welcome-sample h1 + p {
+    margin-inline: auto;
+  }
+  .sample-picker {
+    text-align: left;
+  }
+  .landing-1 {
+    background: radial-gradient(ellipse at 50% 65%, #45277850, transparent 60%);
+  }
+}
+@media (max-width: 640px) {
+  .welcome-links {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .welcome-links a {
+    display: none;
+  }
+  .proto .account .sign-out {
+    display: inline-flex;
+  }
+  .welcome-simple h1 {
+    max-width: 400px;
+    margin-inline: auto;
+  }
+  .landing h1 + p {
+    font-size: 16px;
+    margin-top: 16px;
+  }
+  .welcome-simple {
+    width: 90%;
+  }
+  .welcome-fan {
+    margin-bottom: 32px;
+  }
+  .welcome-fan .pile .scene {
+    border-radius: 6px;
+  }
+  .landing .connect-area {
+    margin-top: 24px;
+  }
+  .proto .landing .twitch-connect {
+    font-size: 16px;
+    padding-inline: 18px;
+    min-height: 50px;
+  }
+  .proto .permission-toggle {
+    font-size: 12px;
+  }
+  .landing footer {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    padding-bottom: 74px;
+  }
+  .landing footer span + span::before {
+    display: none;
+  }
+  .sample-top {
+    padding: 16px 14px 8px;
+  }
+  .sample-top h2 {
+    font-size: 16px;
+  }
+  .sample-clip {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .sample-clip .scene {
+    width: 74px;
+  }
+  .sample-clip strong {
+    font-size: 13px;
+  }
+  .sample-clip span:not(.scene) small {
+    font-size: 11px;
+  }
+  .sample-formats {
+    margin: 10px 12px 16px;
+  }
+  .sample-formats button {
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .sample-formats button svg {
+    display: none;
+  }
+  .sample-count {
+    padding: 12px 14px;
+  }
+  .scene-login {
+    padding: 26px 20px 20px;
+  }
+  .scene-login li {
+    font-size: 14px;
+    gap: 10px;
+  }
+  .scene-login h1 + p {
+    margin-top: 10px;
+    font-size: 15px;
+  }
+  .welcome-scene {
+    padding: 60px 0;
+  }
+}
+@media (max-width: 860px) {
+  .valley-moon {
+    transform: translate(-90px, -48px) scale(.9);
+    transform-origin: 471px 106px;
+  }
+}

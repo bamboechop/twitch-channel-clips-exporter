@@ -15,6 +15,7 @@ function cycle(delta: number) {
 }
 function key(e: KeyboardEvent) {
   if (
+    props.stage !== -1 ||
     e.altKey ||
     e.ctrlKey ||
     e.metaKey ||
@@ -33,14 +34,13 @@ onUnmounted(() => window.removeEventListener('keydown', key))
 <template>
   <nav class="prototype-switch" aria-label="Design prototype">
     <span>Prototype</span>
-    <button @click="cycle(-1)" aria-label="Previous layout"><ChevronLeft /></button>
-    <b>{{ 'ABC'[variant] }} · {{ layouts[variant] }}</b>
-    <button @click="cycle(1)" aria-label="Next layout"><ChevronRight /></button>
-    <select
-      aria-label="Jump to sample screen"
-      :value="stage"
-      @change="jump"
-    >
+    <template v-if="stage === -1">
+      <button @click="cycle(-1)" aria-label="Previous layout"><ChevronLeft /></button>
+      <b>{{ 'ABC'[variant] }} · {{ layouts[variant] }}</b>
+      <button @click="cycle(1)" aria-label="Next layout"><ChevronRight /></button>
+    </template>
+    <select aria-label="Jump to sample screen" :value="stage" @change="jump">
+      <option :value="-1">Welcome</option>
       <option v-for="(label, i) in stages" :key="label" :value="i">{{ label }}</option>
     </select>
     <button title="Reset demo" aria-label="Reset demo" @click="emit('reset')"><RotateCcw /></button>
