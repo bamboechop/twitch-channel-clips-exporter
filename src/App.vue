@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+import SessionActivity from './app/SessionActivity.vue'
 import { provideApp } from './app/context'
 import ExportConfirmation from './app/ExportConfirmation.vue'
 import HeaderBar from './ui/HeaderBar.vue'
@@ -8,6 +10,23 @@ import LibraryView from './library/LibraryView.vue'
 import ReviewView from './export/ReviewView.vue'
 const { screen, review, connect, cancelSignIn, reset, confirmation, error, connection, expiring } =
   provideApp()
+watch(
+  screen,
+  (next, previous) => {
+    if (
+      next === 'review' ||
+      (previous === 'review' && next === 'library') ||
+      document.querySelector('dialog[open]')
+    )
+      return
+    const heading = document.querySelector<HTMLElement>('main h1')
+    if (heading) {
+      heading.tabIndex = -1
+      heading.focus()
+    }
+  },
+  { flush: 'post' },
+)
 </script>
 <template>
   <div class="app" :class="{ 'signed-out': screen === 'welcome' }">
@@ -40,6 +59,7 @@ const { screen, review, connect, cancelSignIn, reset, confirmation, error, conne
       <LibraryView v-show="screen === 'library'" />
       <ReviewView v-if="screen === 'review'" />
     </template>
+    <SessionActivity v-if="screen === 'review' || screen === 'library'" />
   </div>
 </template>
 <style scoped>

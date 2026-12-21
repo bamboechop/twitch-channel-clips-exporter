@@ -79,6 +79,8 @@ export class ExportReview {
   current?: Job
   batch: Job[] = []
   additionalBatch = false
+  completedChecks = 0
+  reconnecting = false
   done = 0
   checkedFiles = 0
   verifyingCount = 0
@@ -354,6 +356,7 @@ export class ExportReview {
     this.guard()
     if (match) job.transfer = 'Sent to browser'
     job.verification = match ? 'Verified' : 'Mismatch'
+    this.completedChecks++
     this.changed()
   }
   get pendingVerification() {
@@ -406,6 +409,7 @@ export class ExportReview {
     this.transition('verify')
     try {
       await scan(signal)
+      if (!signal.aborted) this.completedChecks++
     } catch (error) {
       this.guard()
       if (!signal.aborted) throw error
@@ -494,13 +498,14 @@ export class ExportReview {
     this.#progress.resetSpeed()
     this.#stage = 'validating'
     this.current = this.remaining[0]
+    this.reconnecting = reconnecting
     this.transition('download')
     try {
       if (validate) {
         await this.ready(true, signal)
         signal.throwIfAborted()
       }
-      reconnecting = false
+      this.reconnecting = reconnecting = false
       await destination.check()
       this.#stage = 'idle'
       signal.throwIfAborted()
@@ -532,6 +537,7 @@ export class ExportReview {
       }
     } finally {
       if (this.#run === run) {
+        this.reconnecting = false
         this.#run = undefined
         this.#stage = 'idle'
         if (!this.#signal.aborted) this.settle()

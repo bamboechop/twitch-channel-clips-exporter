@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ArrowUpRight, LogOut } from '@lucide/vue'
+import { ArrowUpRight, LogOut, History } from '@lucide/vue'
 import { ref } from 'vue'
 import SideDrawer from './SideDrawer.vue'
 import HelpTopics from '../app/HelpTopics.vue'
 import PrivacyNotice from '../app/PrivacyNotice.vue'
 import { useApp } from '../app/context'
-const { login, ask } = useApp()
+const { login, ask, activity } = useApp()
 const drawer = ref<'How it works' | 'Privacy'>()
 </script>
 <template>
@@ -21,6 +21,14 @@ const drawer = ref<'How it works' | 'Privacy'>()
         <button class="plain" aria-haspopup="dialog" @click="drawer = 'Privacy'">Privacy</button>
 
         <template v-if="login"
+          ><button
+            class="plain"
+            aria-haspopup="dialog"
+            aria-label="Session activity"
+            title="Session activity"
+            @click="activity.open.value = true"
+          >
+            <History /></button
           ><span class="account-divider" aria-hidden="true"></span
           ><b class="avatar" aria-hidden="true">{{ login.slice(0, 1).toUpperCase() }}</b
           ><strong>{{ login }}</strong
@@ -103,6 +111,14 @@ const drawer = ref<'How it works' | 'Privacy'>()
   }
   .signed-in .welcome-links .plain {
     padding-inline: 4px;
+  }
+}
+@media (max-width: 365px) {
+  .top.signed-in .wordmark img {
+    display: none;
+  }
+  .top.signed-in .welcome-links {
+    gap: 2px;
   }
 }
 </style>

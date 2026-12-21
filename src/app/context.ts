@@ -1,3 +1,4 @@
+import { sessionActivity } from './activity'
 import { ref, readonly, computed, inject, nextTick, provide, watch, type InjectionKey } from 'vue'
 import { useSession } from './useSession'
 import { usePreferences } from './preferences'
@@ -11,6 +12,7 @@ function createAppState() {
   const inventory = useInventory()
   const library = useClipLibrary(inventory.clips, prefs, update)
   const review = useExportReview(auth.ended)
+  const activity = sessionActivity(auth, review)
   const screen = computed(() =>
     auth.phase.value === 'authenticated'
       ? review.active.value
@@ -62,6 +64,7 @@ function createAppState() {
         library.reset()
         inventory.reset()
         review.reset()
+        activity.clear()
         reviewTrigger = undefined
       }
     },
@@ -94,6 +97,7 @@ function createAppState() {
   if (location.pathname === '/auth/callback') void auth.callback()
   return {
     screen,
+    activity,
     login: auth.login,
     error: auth.error,
     connection: auth.connection,
