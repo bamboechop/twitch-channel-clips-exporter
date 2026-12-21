@@ -53,13 +53,9 @@ const formats = [
           </p>
         </template>
       </div>
-      <p v-if="selectedCount > 1" id="multi-clip-note" class="hint">
-        Multi-clip export is coming in Phase 3.
-      </p>
       <button
         class="primary"
-        :disabled="loading || selectedCount !== 1"
-        :aria-describedby="selectedCount > 1 ? 'multi-clip-note' : undefined"
+        :disabled="loading || !selectedCount"
         @click="openReview($event.currentTarget as HTMLElement)"
       >
         Review export <ArrowRight />

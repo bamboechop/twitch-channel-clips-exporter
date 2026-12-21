@@ -202,11 +202,7 @@ export function useClipLibrary(
     bulk,
     clearSelection,
     selectedCount: computed(() => selected.value.size),
-    selectedClip: computed(() =>
-      selected.value.size === 1
-        ? clips.value.find((clip) => selected.value.has(clip.id))
-        : undefined,
-    ),
+    selectedClips: computed(() => clips.value.filter((c) => selected.value.has(c.id))),
     reset() {
       clearFilters()
       clearSelection()

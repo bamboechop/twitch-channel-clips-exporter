@@ -75,7 +75,7 @@ test('selects across pages, keeps hidden selections, and restores the library fr
   await expect(topPages(page)).toContainText('26–50 of 137')
   await page.getByRole('checkbox', { name: /This page/ }).check()
   await expect(page.getByText('Up to 52 files')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Review export' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Review export' })).toBeEnabled()
   await page.getByRole('checkbox', { name: /This page/ }).uncheck()
   await search(page).fill('creator 2')
   await expect(page.getByText('1 outside current filters')).toBeVisible()

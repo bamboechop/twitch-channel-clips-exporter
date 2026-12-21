@@ -11,7 +11,8 @@ const { screen, connect, cancelSignIn, reset, error, connection, expiring } = pr
   <div class="app" :class="{ 'signed-out': screen === 'welcome' }">
     <HeaderBar />
     <p v-if="expiring" role="alert">
-      Your session ends within five minutes. Finish verifying your file before signing in again.
+      Your session ends within five minutes. Active exports will stop and this tab’s progress will
+      be cleared.
     </p>
     <p v-if="connection" role="status">{{ connection }}</p>
     <LandingPage v-if="screen === 'welcome'" @connect="connect" /><IllustratedState
