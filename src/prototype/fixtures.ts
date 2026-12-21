@@ -59,6 +59,5 @@ export const clips = rows.map(([title, date, duration, views, game], id) => ({
 }))
 export type Clip = (typeof clips)[number]
 
-export const layouts = ['Simple', 'Sample', 'Valley']
 export const steps = ['library', 'review', 'download', 'check', 'missing', 'verified']
 export const stages = ['Library', 'Review', 'Downloading', 'Check folder', 'Missing', 'Verified']

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Compare signed-out pages at /?variant=A|B|C. Every sign-in opens the same sample library.
+// Dev-only walkthrough at /?variant=A. Sign-in and downloads use sample data.
 import { ref, computed, watch } from 'vue'
 import {
   ArrowRight,
@@ -28,9 +28,6 @@ import './export.css'
 import './landing.css'
 document.title = 'Channel Clips Exporter · UI prototype'
 
-const variant = ref(
-  Math.max(0, ['A', 'B', 'C'].indexOf(new URLSearchParams(location.search).get('variant') || 'A')),
-)
 const mode = ref(2),
   focus = ref(0),
   query = ref(''),
@@ -51,9 +48,8 @@ const f = createFlow(selection, mode)
 const welcome = ref(['welcome', null].includes(new URLSearchParams(location.search).get('step')))
 const screen = computed(() => (welcome.value ? -1 : f.page))
 const noun = computed(() => qty(n.value, 'clip'))
-watch([variant, screen], ([v, page]) => {
+watch(screen, (page) => {
   const url = new URL(location.href)
-  url.searchParams.set('variant', 'ABC'[v])
   url.searchParams.set('step', steps[page] ?? 'welcome')
   history.replaceState(null, '', url)
   window.scrollTo(0, 0)
@@ -170,7 +166,7 @@ function reset() {
       </div>
     </header>
 
-    <LandingPage v-if="welcome" :variant="variant" @connect="demo(0)" />
+    <LandingPage v-if="welcome" @connect="demo(0)" />
     <main v-else-if="!f.page" class="container">
       <div class="pageTitle library-title">
         <h1>
@@ -351,12 +347,6 @@ function reset() {
         to your account or reads your folders.
       </p>
     </dialog>
-    <PrototypeSwitcher
-      :variant="variant"
-      :stage="screen"
-      @layout="variant = $event"
-      @scene="demo"
-      @reset="reset"
-    />
+    <PrototypeSwitcher :stage="screen" @scene="demo" @reset="reset" />
   </div>
 </template>

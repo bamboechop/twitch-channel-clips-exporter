@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ChevronDown, ShieldCheck } from '@lucide/vue'
-import WelcomeSimple from './WelcomeSimple.vue'
-import WelcomeSample from './WelcomeSample.vue'
-import WelcomeScene from './WelcomeScene.vue'
-defineProps<{ variant: number }>()
+import { clips } from './fixtures'
+import ThumbnailFan from './ThumbnailFan.vue'
 defineEmits<{ connect: [] }>()
 const expanded = ref(false)
 </script>
 <template>
-  <main class="landing" :class="'landing-' + variant">
-    <component :is="[WelcomeSimple, WelcomeSample, WelcomeScene][variant]">
+  <main class="landing">
+    <div class="welcome-simple">
+      <div class="welcome-fan"><ThumbnailFan :selection="clips" /></div>
+      <h1>Download your <em>Twitch clips.</em></h1>
+      <p>
+        Pick a date range or grab your entire channel’s clip library. Save landscape videos, portrait
+        versions, or both.
+      </p>
       <div class="connect-area">
         <button class="primary twitch-connect" @click="$emit('connect')">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
@@ -36,7 +40,7 @@ const expanded = ref(false)
           creates or edits clips.
         </p>
       </div>
-    </component>
+    </div>
     <footer>
       <span>Independent tool for Twitch broadcasters</span>
       <span>Videos go straight to your device</span>
