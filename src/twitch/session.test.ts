@@ -157,8 +157,34 @@ describe('Twitch session', () => {
     foreign = true
     await expect(firstClip(s)).rejects.toThrow('outside')
     await expect(
-      new ExportReview(s, { broadcaster_id: 'foreign' } as Clip).check(),
+      new ExportReview(s, [{ broadcaster_id: 'foreign' } as Clip], 'both').check(),
     ).rejects.toThrow('your channel')
+  })
+  it('paces concurrent download checks and honors exhausted buckets even on success', async () => {
+    await login()
+    const params = new URLSearchParams({
+      broadcaster_id: 'owner',
+      editor_id: 'owner',
+      clip_id: 'one',
+    })
+    const lookup = () => s.get('clips/downloads', params)
+    const calls = vi.mocked(fetch).mock.calls
+    const initial = calls.length
+    const reset = Date.now() / 1000 + 3
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json(
+        { data: [] },
+        { headers: { 'Ratelimit-Remaining': '0', 'Ratelimit-Reset': String(reset) } },
+      ),
+    )
+    const checks = Promise.all([lookup(), lookup(), lookup()])
+    await vi.advanceTimersByTimeAsync(3099)
+    expect(calls).toHaveLength(initial + 1)
+    await vi.advanceTimersByTimeAsync(650)
+    expect(calls).toHaveLength(initial + 2)
+    await vi.advanceTimersByTimeAsync(1)
+    await checks
+    expect(calls).toHaveLength(initial + 3)
   })
   it('uses the reset header and cancels rate-limit waits', async () => {
     await login()
@@ -201,8 +227,9 @@ describe('Twitch session', () => {
   it('separates unavailable formats from an omitted clip', async () => {
     await login()
     const clip = (await firstClip(s))!
-    const review = new ExportReview(s, clip)
-    await expect(review.check()).rejects.toThrow('omitted')
+    const review = new ExportReview(s, [clip], 'both')
+    await review.check()
+    expect(review.jobs.map((j) => j.availability)).toEqual(['Could not check', 'Could not check'])
     links = [
       {
         clip_id: 'one',
@@ -211,11 +238,15 @@ describe('Twitch session', () => {
       },
     ]
     vi.advanceTimersByTime(650)
-    expect(await review.check()).toEqual(['portrait'])
+    await review.check()
+    expect(review.jobs.map((j) => j.availability)).toEqual(['Unavailable', 'Ready'])
     links = []
     vi.advanceTimersByTime(650)
-    await expect(review.check()).rejects.toThrow('omitted')
-    expect(review.formats).toBeUndefined()
-    await expect(review.send('portrait')).rejects.toThrow('unavailable')
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 403 }))
+    await review.send()
+    expect(review.jobs.map((j) => j.availability)).toEqual(['Could not check', 'Could not check'])
+    const calls = vi.mocked(fetch).mock.calls.length
+    await review.send()
+    expect(fetch).toHaveBeenCalledTimes(calls)
   })
 })

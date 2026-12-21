@@ -63,14 +63,14 @@ test('select, review, hand off, verify a renamed file and sign out', async ({ pa
   await expect(page.getByRole('button', { name: 'Review export' })).toBeDisabled()
   await page.getByLabel('Select clip').check()
   await page.getByRole('button', { name: 'Review export' }).click()
-  await expect(page.getByLabel('Portrait · Unavailable')).toBeDisabled()
+  await expect(page.getByLabel('Portrait · Unavailable')).toHaveText('Unavailable')
   await expect(page.getByRole('heading', { name: 'Review export' })).toBeVisible()
   const pending = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download MP4' }).click()
+  await page.getByRole('button', { name: /^Download (1 file|files)$/ }).click()
   const download = await pending
   const bytes = await readFile((await download.path())!)
   expect(bytes.equals(media)).toBe(true)
-  await expect(page.getByText('Sent to browser')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sent to browser' })).toBeVisible()
   const input = page.getByLabel('Verify local file')
   await input.setInputFiles({
     name: 'wrong.mp4',
@@ -79,7 +79,7 @@ test('select, review, hand off, verify a renamed file and sign out', async ({ pa
   })
   await expect(page.getByText(/File does not match/)).toBeVisible()
   await input.setInputFiles({ name: 'renamed.mp4', mimeType: 'video/mp4', buffer: bytes })
-  await expect(page.getByText('Verified', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Landscape · Verified')).toBeVisible()
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('button', { name: 'Sign in with Twitch' })).toBeVisible()
@@ -94,8 +94,8 @@ test('keeps preferences across reload and starts the next session empty', async 
   await page.getByLabel('Select clip').check()
   await page.getByRole('button', { name: 'Portrait', exact: true }).click()
   await page.getByRole('button', { name: 'Review export' }).click()
-  await expect(page.getByLabel('Portrait · Unavailable')).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Download MP4' })).toBeDisabled()
+  await expect(page.getByLabel('Portrait · Unavailable')).toHaveText('Unavailable')
+  await expect(page.getByRole('button', { name: /^Download (1 file|files)$/ })).toBeDisabled()
   await page.getByRole('button', { name: 'Back to library' }).click()
   await expect(page.getByLabel('Select clip')).toBeChecked()
   await page.reload()
@@ -112,19 +112,19 @@ async function openReview(page: Page) {
   await authorize(page)
   await page.getByLabel('Select clip').check()
   await page.getByRole('button', { name: 'Review export' }).click()
-  await expect(page.getByLabel('Landscape · Ready')).toBeChecked()
+  await expect(page.getByLabel('Landscape · Ready')).toHaveText('Ready')
 }
 async function requestFile(page: Page) {
   await openReview(page)
-  await page.getByRole('button', { name: 'Download MP4' }).click()
-  await expect(page.getByText('Sent to browser')).toBeVisible()
+  await page.getByRole('button', { name: /^Download (1 file|files)$/ }).click()
+  await expect(page.getByRole('heading', { name: 'Sent to browser' })).toBeVisible()
 }
 test('clears Verified during another read and explains an unreadable file', async ({ page }) => {
   await requestFile(page)
   const input = page.getByLabel('Verify local file')
   const good = { name: 'good.mp4', mimeType: 'video/mp4', buffer: media }
   await input.setInputFiles(good)
-  const verified = page.getByText('Verified', { exact: true })
+  const verified = page.getByLabel('Landscape · Verified')
   await expect(verified).toBeVisible()
   await page.evaluate(() => {
     const read = File.prototype.arrayBuffer
@@ -171,29 +171,28 @@ for (const change of ['unavailable', 'omitted clip', 'omitted format'] as const)
         },
       }),
     )
-    const send = page.getByRole('button', { name: 'Download MP4' })
+    const send = page.getByRole('button', { name: /^Download (1 file|files)$/ })
     await send.click()
-    await expect(page.getByRole('alert')).toContainText(
-      change === 'unavailable' ? /unavailable/i : /omitted/i,
-    )
-    await expect(send).toBeDisabled()
+    await expect(page.getByRole('alert')).toContainText(/unavailable|confirm/i)
     await expect(page.getByLabel('Landscape · Ready')).toHaveCount(0)
-    if (change === 'unavailable') {
-      await expect(page.getByLabel('Landscape · Unavailable')).not.toBeChecked()
-      const portrait = page.getByLabel('Portrait · Ready')
-      await expect(portrait).not.toBeChecked()
-      await portrait.check()
+    await expect(
+      page.getByLabel(
+        'Landscape · ' + (change === 'unavailable' ? 'Unavailable' : 'Could not check'),
+      ),
+    ).toBeVisible()
+    if (change !== 'unavailable')
+      await expect(page.getByRole('button', { name: 'Retry 1 check' })).toBeEnabled()
+    if (change !== 'omitted clip') {
+      await expect(page.getByLabel('Portrait · Ready')).toBeVisible()
       await expect(send).toBeEnabled()
-    } else {
-      await expect(page.getByRole('button', { name: 'Check availability again' })).toBeEnabled()
-    }
+    } else await expect(send).toHaveCount(0)
   })
 test('guards an unverified receipt on Back to library', async ({ page }) => {
   await requestFile(page)
   const back = page.getByRole('button', { name: 'Back to library' })
   page.once('dialog', (d) => d.dismiss())
   await back.click()
-  await expect(page.getByText('Sent to browser')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sent to browser' })).toBeVisible()
   page.once('dialog', (d) => d.accept())
   await back.click()
   await expect(page.getByLabel('Select clip')).toBeChecked()

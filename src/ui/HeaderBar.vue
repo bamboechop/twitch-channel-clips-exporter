@@ -30,9 +30,9 @@ function signOut() {
             ><DialogOverlay class="overlay" /><DialogContent class="help app"
               ><DialogTitle>How it works</DialogTitle
               ><DialogDescription
-                >Sign in with Twitch, select a clip from your channel and review the available
-                formats. Download one MP4, then choose the saved file to verify it on your
-                device.</DialogDescription
+                >Sign in with Twitch, select clips from your channel and review available formats.
+                Download individual MP4s through your browser or choose a supported folder for
+                automatic local verification.</DialogDescription
               ><DialogClose>Close</DialogClose></DialogContent
             ></DialogPortal
           ></DialogRoot

@@ -39,3 +39,35 @@ it.each([new Response(null, { status: 500 }), new Response('not video')])(
     ).rejects.toThrow()
   },
 )
+
+it('bounds multibyte names and decodes exposed UTF-8 filenames', () => {
+  const name = filename({ ...clip, title: '🌙'.repeat(100) }, 'portrait', null)
+  expect(new TextEncoder().encode(name).length).toBeLessThan(230)
+  expect(name.endsWith('a_portrait.mp4')).toBe(true)
+  expect(filename(clip, 'landscape', "filename*=UTF-8''Movie%20night.mp4")).toBe('Movie night.mp4')
+})
+it('rejects a truncated stream before handoff and reports observed bytes', async () => {
+  const progress = vi.fn()
+  const ready = vi.fn()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('0000ftyp', { headers: { 'Content-Length': '25' } })),
+  )
+  await expect(
+    download(
+      clip,
+      'landscape',
+      'https://example.test/clip',
+      new AbortController().signal,
+      ready,
+      undefined,
+      progress,
+    ),
+  ).rejects.toThrow('Incomplete')
+  expect(progress).toHaveBeenCalledWith(8, 25)
+  expect(ready).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledWith(
+    'https://example.test/clip',
+    expect.objectContaining({ credentials: 'omit', referrerPolicy: 'no-referrer' }),
+  )
+})

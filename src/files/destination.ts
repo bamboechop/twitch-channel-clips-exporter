@@ -1,0 +1,99 @@
+import type { Receipt } from './download'
+import { ServiceError } from '../twitch/oauth'
+
+type Picker = (options: { mode: 'readwrite' }) => Promise<FileSystemDirectoryHandle>
+export function directoryPicker() {
+  const pick = (window as Window & { showDirectoryPicker?: Picker }).showDirectoryPicker
+  return typeof pick === 'function' ? pick.bind(window) : undefined
+}
+
+export class DestinationError extends ServiceError {}
+
+async function reserve(folder: FileSystemDirectoryHandle, name: string, signal: AbortSignal) {
+  try {
+    await folder.getFileHandle(name)
+    return
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TypeMismatchError') return
+    if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
+  }
+  signal.throwIfAborted()
+  const handle = await folder.getFileHandle(name, { create: true })
+  // getFileHandle doesn't support exclusive creation. Recheck before writing.
+  if ((await handle.getFile()).size === 0) return handle
+}
+
+async function write(handle: FileSystemFileHandle, blob: Blob, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const writer = await handle.createWritable()
+  try {
+    signal.throwIfAborted()
+    await writer.write(blob)
+    signal.throwIfAborted()
+    // Avoid replacing data added externally while the stream was open.
+    if ((await handle.getFile()).size !== 0)
+      throw new DestinationError(
+        'Folder writes stopped because a file changed. Use a dedicated empty subfolder.',
+      )
+    signal.throwIfAborted()
+    await writer.close()
+  } catch (error) {
+    await writer.abort().catch(() => {})
+    throw error
+  }
+}
+
+// Keep the handoff grace period bounded even on very fast connections.
+const pending = new Set<Promise<void>>()
+function handoff(name: string, blob: Blob) {
+  const a = document.createElement('a')
+  const url = URL.createObjectURL(blob)
+  a.href = url
+  a.download = name
+  try {
+    document.body.append(a)
+    a.click()
+  } finally {
+    a.remove()
+    const released = new Promise<void>((resolve) =>
+      setTimeout(() => {
+        URL.revokeObjectURL(url)
+        pending.delete(released)
+        resolve()
+      }, 1500),
+    )
+    pending.add(released)
+  }
+}
+
+export class Destination {
+  private used = new Set<string>()
+  constructor(readonly folder?: FileSystemDirectoryHandle) {}
+  async save(blob: Blob, receipt: Receipt, signal: AbortSignal, ready: () => Promise<void>) {
+    if (!this.folder && pending.size >= 4) await Promise.race(pending)
+    await ready()
+    const base = receipt.filename
+    for (let i = 0; ; i++) {
+      signal.throwIfAborted()
+      const name = i ? base.slice(0, -4) + ' (' + i + ').mp4' : base
+      const key = name.normalize().toLowerCase()
+      if (this.used.has(key)) continue
+      if (this.folder) {
+        try {
+          const handle = await reserve(this.folder, name, signal)
+          if (!handle) continue
+          await ready()
+          await write(handle, blob, signal)
+        } catch (error) {
+          signal.throwIfAborted()
+          if (error instanceof ServiceError) throw error
+          throw new DestinationError(
+            'Folder writes stopped. Check write access and free space. Try a dedicated empty subfolder such as Desktop › Clips.',
+          )
+        }
+      } else handoff(name, blob)
+      this.used.add(key)
+      return { ...receipt, filename: name }
+    }
+  }
+}

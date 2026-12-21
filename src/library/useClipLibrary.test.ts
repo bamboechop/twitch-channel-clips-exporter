@@ -87,7 +87,7 @@ it('moves the active Unknown game choice to recovered game IDs while keeping oth
   data.value = [recoveredA, b, c, d]
   expect(state.filters.value.game).toEqual([c.game_id, a.game_id, unknownGameId])
   expect(state.sorted.value.map((clip) => clip.id)).toEqual([c.id, b.id, a.id])
-  expect(state.selectedClip.value).toEqual(recoveredA)
+  expect(state.selectedClips.value).toEqual([recoveredA])
 
   data.value = [recoveredA, { ...b, game: 'Recovered B' }, c, d]
   expect(state.filters.value.game).toEqual([c.game_id, a.game_id, b.game_id])

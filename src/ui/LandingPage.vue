@@ -12,8 +12,8 @@ const expanded = ref(false)
       <div class="welcome-fan"><WelcomeFan /></div>
       <h1>Download your <em>Twitch clips.</em></h1>
       <p>
-        Select a clip from your channel and save it to your device. Review its landscape and
-        portrait versions before downloading.
+        Select clips from your channel and review their landscape and portrait versions. Save each
+        video as an MP4.
       </p>
       <div class="connect-area">
         <button class="primary twitch-connect" @click="$emit('connect')">

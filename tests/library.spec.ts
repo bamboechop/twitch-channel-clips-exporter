@@ -1,49 +1,6 @@
-import { test, expect, type Page, type Route } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { clip } from './support/clips'
-import { mockAuth } from './support/auth'
-import type { LibraryClip } from '../src/library/clips'
-
-async function openLibrary(
-  page: Page,
-  rows: LibraryClip[],
-  read?: (route: Route) => Promise<void>,
-  mockGames = true,
-) {
-  await mockAuth(page)
-  await page.route('https://api.twitch.tv/helix/users?**', (r) =>
-    r.fulfill({ json: { data: [{ id: 'owner', created_at: '2024-01-01T00:00:00Z' }] } }),
-  )
-  await page.route('https://api.twitch.tv/helix/clips?**', (r) => {
-    const params = new URL(r.request().url()).searchParams
-    expect(params.get('broadcaster_id')).toBe('owner')
-    expect(params.get('first')).toBe('100')
-    if (read) return read(r)
-    const offset = Number(params.get('after') || 0)
-    return r.fulfill({
-      json: {
-        data: rows.slice(offset, offset + 100),
-        pagination: { cursor: offset + 100 < rows.length ? String(offset + 100) : undefined },
-      },
-    })
-  })
-  if (mockGames)
-    await page.route('https://api.twitch.tv/helix/games?**', (r) => {
-      const ids = new URL(r.request().url()).searchParams.getAll('id')
-      return r.fulfill({
-        json: {
-          data: [...new Map(rows.map((c) => [c.game_id, c.game])).entries()]
-            .filter(([id]) => ids.includes(id))
-            .map(([id, name]) => ({ id, name })),
-        },
-      })
-    })
-  await page.route('https://clips.twitch.tv/embed?**', (r) =>
-    r.fulfill({ contentType: 'text/html', body: '<html><body>Mock Twitch player</body></html>' }),
-  )
-  await page.goto('/?broadcaster_id=ignored')
-  await page.getByRole('button', { name: 'Sign in with Twitch' }).click()
-}
-
+import { openLibrary } from './support/library'
 const fixtures = Array.from({ length: 137 }, (_, i) => clip(i))
 const rows = (page: Page) => page.locator('.clip-grid .item:not(.placeholder-row)')
 const topPages = (page: Page) => page.getByRole('navigation', { name: 'Clip pages', exact: true })
@@ -75,7 +32,7 @@ test('selects across pages, keeps hidden selections, and restores the library fr
   await expect(topPages(page)).toContainText('26–50 of 137')
   await page.getByRole('checkbox', { name: /This page/ }).check()
   await expect(page.getByText('Up to 52 files')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Review export' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Review export' })).toBeEnabled()
   await page.getByRole('checkbox', { name: /This page/ }).uncheck()
   await search(page).fill('creator 2')
   await expect(page.getByText('1 outside current filters')).toBeVisible()

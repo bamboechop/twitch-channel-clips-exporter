@@ -1,20 +1,88 @@
 <script setup lang="ts">
+import { computed, ref, onMounted, watch, nextTick } from 'vue'
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Download,
+  LoaderCircle,
+  Monitor,
+  Smartphone,
+  TriangleAlert,
+  FolderCheck,
+} from '@lucide/vue'
 import { useApp } from '../app/context'
+import { clipTitle } from '../library/clips'
+import ClipThumbnail from '../library/ClipThumbnail.vue'
+import ThumbnailFan from './ThumbnailFan.vue'
+import ExportDetails from './ExportDetails.vue'
+import Destination from './ExportDestination.vue'
+import './export.css'
 const { review, back } = useApp()
 const {
-  clip,
-  format,
-  available,
-  orientation,
-  receipt,
-  verification,
+  view: v,
+  metrics,
   busy,
   error,
   check,
   send,
   checkFile,
-  choose,
+  finishVerification,
+  folderName,
+  denied,
 } = review
+const checking = computed(() => v.value.phase === 'checking')
+const downloading = computed(() => v.value.phase === 'download')
+const verifying = computed(() => v.value.phase === 'verify')
+const partial = computed(
+  () =>
+    !!(
+      v.value.saved > v.value.verified ||
+      v.value.failed ||
+      v.value.mismatched ||
+      v.value.unresolved ||
+      v.value.blocked ||
+      v.value.issue ||
+      v.value.ready
+    ),
+)
+const verified = computed(
+  () => v.value.phase === 'results' && !!v.value.verified && !v.value.unverified && !partial.value,
+)
+const step = computed(() => (!v.value?.started ? 1 : downloading.value ? 2 : 3))
+function complete(index: number) {
+  const result = v.value
+  if (index === 0) return result.started && !result.unresolved && !checking.value
+  if (index === 1)
+    return step.value === 3 && !(result.failed || result.ready || result.blocked || result.lost)
+  return verified.value
+}
+const percent = computed(() =>
+  Math.min(99, Math.floor((100 * (v.value.done + (metrics.value.fraction || 0))) / v.value.total)),
+)
+const title = computed(() => {
+  if (!v.value.started) return 'Review export'
+  if (checking.value) return 'Checking formats'
+  if (downloading.value && v.value.additionalBatch)
+    return v.value.total === 1 ? 'Downloading another file' : 'Downloading additional files'
+  if (downloading.value) return 'Downloading files'
+  if (verifying.value) return 'Checking your folder'
+  if (partial.value) return 'Export incomplete'
+  if (verified.value) return v.value.verified === 1 ? 'File verified' : 'Files verified'
+  return v.value.sent ? 'Sent to browser' : 'Files saved'
+})
+const heading = ref<HTMLElement>()
+onMounted(() => heading.value?.focus({ preventScroll: true }))
+watch(step, async () => {
+  await nextTick()
+  heading.value?.focus()
+})
+function qty(n: number, unit = 'file') {
+  return n + ' ' + unit + (n === 1 ? '' : 's')
+}
+function size(bytes: number) {
+  return bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + ' MB' : (bytes / 1e3).toFixed(1) + ' KB'
+}
 function picked(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -23,63 +91,205 @@ function picked(event: Event) {
 }
 </script>
 <template>
-  <main class="container workspace">
-    <button class="plain" :disabled="busy" @click="back">← Back to library</button>
-    <h1>Clip list</h1>
-    <div class="columns">
-      <section class="panel">
-        <div class="clip-row">
-          <img class="thumbnail" :src="clip?.thumbnail_url" alt="" /><span
-            ><strong>{{ clip?.title }}</strong
-            ><small>{{ clip?.creator_name }}</small></span
+  <main
+    class="export-view"
+    :class="{ issue: v.started && partial && !busy, success: verified && !busy }"
+  >
+    <div class="guide-view">
+      <div class="guide-panel">
+        <ol class="guide-steps">
+          <li
+            v-for="(label, i) of ['Review', 'Download', 'Verify']"
+            :key="label"
+            :aria-current="i + 1 === step ? 'step' : undefined"
+            :class="{
+              reached: i < step,
+              complete: complete(i),
+            }"
           >
-        </div>
-      </section>
-      <aside class="panel summary" aria-live="polite">
-        <template v-if="receipt"
-          ><h2>Sent to browser</h2>
-          <p>{{ receipt.filename }}</p>
-          <p>Once the download finishes, choose the saved MP4 to check its size and SHA-256.</p>
-          <label
-            >Verify local file<input
-              type="file"
-              accept=".mp4,video/mp4"
-              :disabled="busy"
-              @change="picked" /></label
-          ><strong>{{ verification }}</strong></template
-        >
-        <template v-else
-          ><img class="review-thumb" :src="clip?.thumbnail_url" alt="" />
-          <h2>Review export</h2>
-          <p>Choose one MP4 to download.</p>
-          <p v-if="busy" class="check-status">
-            {{ orientation ? 'Preparing MP4…' : 'Checking available formats…' }}
+            <span
+              ><Check v-if="complete(i)" /><template v-else>{{ i + 1 }}</template></span
+            >{{ label }}
+          </li>
+        </ol>
+        <section class="guide-card">
+          <ThumbnailFan v-if="!v.started" :selection="v.clips" />
+          <div
+            v-else-if="downloading"
+            class="progress-ring"
+            role="progressbar"
+            :aria-label="v.additionalBatch ? 'Current batch' : 'Download progress'"
+            :aria-valuenow="percent"
+            :style="{ '--percent': percent + '%' }"
+          >
+            <strong>{{ percent }}%<small v-if="v.additionalBatch">This batch</small></strong>
+          </div>
+          <div v-else class="guide-icon">
+            <LoaderCircle v-if="verifying || checking" class="spin" /><TriangleAlert
+              v-else-if="partial"
+            /><CheckCircle2 v-else-if="verified" /><FolderCheck v-else />
+          </div>
+          <h1 tabindex="-1" ref="heading">{{ title }}</h1>
+          <p class="guide-summary" aria-live="polite">
+            <template v-if="checking"
+              >Checking video formats… {{ v.checked }} of {{ v.clips.length }}</template
+            >
+            <template v-else-if="downloading"
+              >{{ v.done }} of {{ qty(v.total) }} processed{{
+                v.additionalBatch ? ' in this batch' : ''
+              }}</template
+            >
+            <template v-else-if="verifying"
+              >{{ v.checkedFiles }} of {{ qty(v.verifyingCount) }} checked in this pass</template
+            >
+            <template v-else-if="!v.started"
+              >{{ qty(v.ready) }} from {{ qty(v.clips.length, 'clip') }}</template
+            >
+            <template v-else
+              >{{ v.sent + v.saved }} of {{ qty(v.sent + v.saved + v.failed + v.ready + v.lost) }}
+              {{ folderName ? 'saved' : 'sent to browser' }}</template
+            >
           </p>
-          <template v-else-if="available"
-            ><label
-              v-for="f in (['landscape', 'portrait'] as const).filter(
-                (f) => format === 'both' || format === f,
-              )"
-              :key="f"
-              class="format"
-              ><input
-                :checked="orientation === f"
-                @change="choose(f)"
-                type="radio"
-                :value="f"
-                :disabled="!available.includes(f)"
-              />{{ f === 'landscape' ? 'Landscape' : 'Portrait' }} ·
-              {{ available.includes(f) ? 'Ready' : 'Unavailable' }}</label
-            ></template
-          ><button class="primary" :disabled="busy || !orientation" @click="send">
-            Download MP4
-          </button></template
-        >
-        <p v-if="error" role="alert">{{ error }}</p>
-        <button v-if="error && !receipt" :disabled="busy" @click="check">
-          Check availability again
+          <template v-if="downloading">
+            <div v-if="v.current" class="guide-current">
+              <ClipThumbnail :clip="v.current.clip" /><strong>{{
+                clipTitle(v.current.clip)
+              }}</strong>
+              <p>{{ v.current.format }} {{ v.retrying ? '· Retrying transfer…' : '' }}</p>
+            </div>
+            <p v-if="!v.additionalBatch" class="guide-note">
+              {{ v.sent + v.saved }} {{ folderName ? 'saved' : 'sent to browser' }} ·
+              {{ v.failed }} failed
+            </p>
+            <p v-if="metrics.speed">{{ size(metrics.speed) }}/s</p>
+            <p v-if="metrics.total && metrics.seconds">
+              Estimated {{ size(metrics.total) }} {{ v.additionalBatch ? 'this batch' : 'total' }} ·
+              about {{ Math.ceil(metrics.seconds) }} s of transfer left
+            </p>
+          </template>
+          <div v-if="(downloading && v.additionalBatch) || verifying" class="guide-note">
+            <strong>Overall</strong>
+            <p>
+              {{ v.sent + v.saved }} of {{ qty(v.scheduled) }}
+              {{ folderName ? 'saved' : 'sent to browser' }}
+            </p>
+            <p>{{ v.verified }} verified · {{ qty(v.failed, 'transfer') }} failed</p>
+            <p v-if="v.mismatched">{{ qty(v.mismatched, 'verification issue') }}</p>
+            <p v-if="v.unavailableScheduled">{{ qty(v.unavailableScheduled) }} now unavailable</p>
+            <p v-if="v.unresolved">{{ qty(v.unresolved, 'clip') }} still unresolved</p>
+          </div>
+          <template v-if="downloading">
+            <p class="guide-note">
+              {{
+                folderName
+                  ? 'Saving to ' + folderName + '.'
+                  : 'Progress ends at browser handoff. Check your browser for disk progress.'
+              }}
+              Keep this tab open.
+            </p>
+          </template>
+          <p v-else-if="verifying" class="guide-note">
+            Comparing each saved video with its receipt. Nothing is uploaded.
+          </p>
+          <template v-else>
+            <div class="file-counts">
+              <template v-if="!v.started">
+                <div v-for="c in v.counts" :key="c.format">
+                  <component :is="c.format === 'portrait' ? Smartphone : Monitor" />{{
+                    c.format === 'portrait' ? 'Portrait' : 'Landscape'
+                  }}
+                  <b :class="{ ghost: checking }">{{ checking ? '–' : c.ready }}</b>
+                </div>
+              </template>
+              <template v-else>
+                <p>
+                  {{ v.verified }} verified · {{ qty(v.failed, 'transfer') }} failed ·
+                  {{ qty(v.mismatched, 'verification issue') }}
+                </p>
+                <p v-if="v.pendingVerification">
+                  {{ qty(v.pendingVerification) }} awaiting verification.
+                </p>
+                <p v-if="v.ready">
+                  {{ qty(v.ready) }} ready
+                  {{ v.blocked ? 'but not started' : 'for another download' }}.
+                </p>
+              </template>
+              <p v-if="checking" aria-hidden="true"><i class="ghost" /></p>
+              <template v-else>
+                <p v-for="c in v.counts.filter((c) => c.missing)" :key="c.format">
+                  {{ qty(c.missing, 'clip') }} {{ c.missing === 1 ? 'has' : 'have' }} no
+                  {{ c.format }} version.
+                </p>
+              </template>
+            </div>
+            <div v-if="v.unresolved && !checking" class="notice" role="status">
+              {{ v.checked }} of {{ qty(v.clips.length, 'clip') }} checked.
+              {{ qty(v.unresolved, 'check') }} unresolved.
+              {{
+                v.ready
+                  ? 'Downloading now will export only the ready files.'
+                  : 'Twitch could not confirm all requested formats.'
+              }}
+              <button :disabled="busy" @click="check">
+                Retry {{ qty(v.unresolved, 'check') }}
+              </button>
+            </div>
+            <p v-if="!checking && !v.ready && !v.started" class="guide-note">
+              No files ready.
+              {{
+                v.unresolved
+                  ? 'Retry the unresolved checks.'
+                  : 'Return to the library to choose other clips or formats.'
+              }}
+            </p>
+            <Destination v-if="!v.started && (checking || v.ready > 0)" />
+            <template v-if="v.started">
+              <p v-if="v.sent" class="guide-note">
+                Check your browser’s downloads for saved files. Restore your download settings when
+                finished.
+              </p>
+              <p v-if="folderName" class="guide-note">Destination · {{ folderName }}</p>
+              <div v-if="v.manual" class="manual">
+                <p>{{ v.manual }}</p>
+                <label
+                  >Verify local file<input
+                    type="file"
+                    accept=".mp4,video/mp4"
+                    :disabled="busy"
+                    @change="picked"
+                /></label>
+                <p v-if="v.mismatched">File does not match. Choose the downloaded MP4.</p>
+              </div>
+            </template>
+            <p v-if="v.issue" role="alert">{{ v.issue }}</p>
+            <div v-if="v.phase === 'results' && v.pendingVerification" class="export-actions">
+              <button
+                :disabled="busy"
+                :class="{ primary: !v.ready || v.blocked }"
+                @click="finishVerification"
+              >
+                <FolderCheck />Finish verification
+              </button>
+            </div>
+            <div v-if="!v.started || (v.ready && !v.blocked)" class="export-actions">
+              <button class="primary" :disabled="busy || !v.ready || denied" @click="send">
+                <LoaderCircle v-if="checking" class="spin" /><Download v-else />{{
+                  checking
+                    ? 'Preparing download…'
+                    : v.ready
+                      ? 'Download ' + qty(v.ready)
+                      : 'Download files'
+                }}
+              </button>
+            </div>
+          </template>
+          <p v-if="error" role="alert">{{ error }}</p>
+        </section>
+        <button class="plain guide-back" :disabled="busy" @click="back">
+          <ArrowLeft />Back to library
         </button>
-      </aside>
+      </div>
+      <ExportDetails />
     </div>
   </main>
 </template>

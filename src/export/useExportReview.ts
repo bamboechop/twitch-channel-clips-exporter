@@ -1,127 +1,223 @@
 import { computed, onScopeDispose, readonly, ref, shallowRef, watch } from 'vue'
-import { verify, type Orientation, type Receipt } from '../files/download'
+import { directoryPicker } from '../files/destination'
 import type { TwitchSession } from '../twitch/session'
 import type { Clip } from '../library/clips'
 import type { Format } from '../app/preferences'
 import { errorMessage } from '../app/useSession'
-import { ExportReview } from './review'
+import { ExportReview, eligible, type Job } from './review'
+
+function status(job: Job) {
+  if (job.verification !== 'Unchecked') return job.verification
+  if (job.transfer !== 'Pending') return job.transfer
+  return job.availability
+}
+function present(engine: ExportReview) {
+  const { jobs, clips, formats, current, phase } = engine
+  const rows = clips.map((clip, i) => ({
+    clip,
+    statuses: formats.map((_, k) => status(jobs[i * formats.length + k])),
+  }))
+  const ready = jobs.filter(eligible)
+  const lost = jobs.filter((j) => j.scheduled && j.availability !== 'Ready').length
+  const unavailable = jobs.filter((j) => j.availability === 'Unavailable')
+  const unresolved = rows.filter((r) => r.statuses.includes('Could not check')).length
+  const checking = rows.filter((r) => r.statuses.includes('Checking')).length
+  const sent = jobs.filter((j) => j.transfer === 'Sent to browser')
+  const saved = jobs.filter((j) => j.transfer === 'Saved').length
+  const verified = jobs.filter((j) => j.verification === 'Verified').length
+  const failed = jobs.filter((j) => j.transfer === 'Failed').length
+  const mismatched = jobs.filter(
+    (j) => j.verification === 'Mismatch' || j.verification === 'Unreadable',
+  ).length
+  return {
+    clips,
+    formats,
+    rows,
+    phase,
+    unresolved,
+    checked: clips.length - unresolved - checking,
+    ready: ready.length,
+    counts: formats.map((format) => ({
+      format,
+      ready: ready.filter((j) => j.format === format).length,
+      missing: unavailable.filter((j) => j.format === format).length,
+    })),
+    sent: sent.length,
+    saved,
+    verified,
+    failed,
+    mismatched,
+    unverified: sent.length + saved - verified,
+    manual: sent.length === 1 ? sent[0].receipt?.filename : undefined,
+    done: engine.done,
+    total: engine.batch.length,
+    additionalBatch: engine.additionalBatch,
+    scheduled: jobs.filter((j) => j.scheduled).length,
+    unavailableScheduled: unavailable.filter((j) => j.scheduled).length,
+    pendingVerification: engine.pendingVerification.length,
+    checkedFiles: engine.checkedFiles,
+    verifyingCount: engine.verifyingCount,
+    current: current && { clip: current.clip, format: current.format },
+    retrying: engine.retrying,
+    blocked: engine.blocked,
+    lost,
+    issue:
+      engine.issue ||
+      (lost
+        ? 'Some links changed. Twitch marked a format unavailable or could not confirm it.'
+        : ''),
+    started: !!engine.batch.length,
+  }
+}
 
 export function useExportReview(onSessionEnd: (session: TwitchSession, error: unknown) => void) {
-  const request = shallowRef<{ clip: Clip; format: Format; session: TwitchSession }>()
+  const view = shallowRef<ReturnType<typeof present>>()
+  const metrics = shallowRef<ReturnType<ExportReview['metrics']>>({})
   const busy = ref(false)
   const error = ref('')
-  const available = ref<Orientation[]>()
-  const orientation = ref<Orientation>()
-  const receipt = shallowRef<Receipt>()
-  const verification = ref('')
-  const unverified = computed(() => !!receipt.value && verification.value !== 'Verified')
-  let review: ExportReview | undefined
-
+  const folderName = ref('')
+  const denied = ref(false)
+  const pickerHint = ref(false)
+  const pick = directoryPicker()
+  let folder: FileSystemDirectoryHandle | undefined
+  let request: { engine: ExportReview; session: TwitchSession } | undefined
+  let timer: ReturnType<typeof setInterval> | undefined
   function reset() {
-    request.value = review = undefined
-    available.value = orientation.value = receipt.value = undefined
-    verification.value = error.value = ''
-    busy.value = false
+    request?.engine.dispose()
+    clearInterval(timer)
+    view.value = request = folder = undefined
+    folderName.value = error.value = ''
+    metrics.value = {}
+    pickerHint.value = denied.value = busy.value = false
   }
-  async function run(task: (session: TwitchSession) => Promise<void>) {
-    const current = request.value
+  async function run(task: (engine: ExportReview, session: TwitchSession) => Promise<void>) {
+    const current = request
     if (!current || busy.value) return
     busy.value = true
     error.value = ''
     try {
-      await task(current.session)
+      current.session.guard()
+      await task(current.engine, current.session)
+      current.session.guard()
     } catch (cause) {
-      if (current !== request.value) return
+      if (current !== request) return
       if (current.session.signal.aborted) onSessionEnd(current.session, cause)
       else error.value = errorMessage(cause)
     } finally {
-      if (current === request.value) busy.value = false
+      if (current === request) {
+        clearInterval(timer)
+        metrics.value = {}
+        view.value = present(current.engine)
+        busy.value = false
+      }
     }
   }
   function check() {
-    const current = request.value
-    if (!current || receipt.value) return
-    return run(async (session) => {
-      available.value = orientation.value = undefined
-      review = new ExportReview(session, current.clip)
-      const formats = await review.check()
-      session.guard()
-      available.value = formats
-      orientation.value = formats.find((f) => current.format === 'both' || current.format === f)
-    })
+    return run((engine) => engine.check())
   }
-  function open(session: TwitchSession, clip: Clip, format: Format) {
-    request.value = { session, clip, format }
+  function open(session: TwitchSession, clips: Clip[], format: Format) {
+    if (request) return
+    const engine = new ExportReview(session, clips, format, () => {
+      if (request?.engine === engine) {
+        metrics.value = {}
+        view.value = present(engine)
+      }
+    })
+    request = { engine, session }
+    view.value = present(engine)
     return check()
   }
+  const atRisk = computed(() => {
+    const state = view.value
+    return (
+      !!state?.started &&
+      !!(state.unverified || state.unresolved || state.failed || state.ready || state.lost)
+    )
+  })
   function back() {
     if (
       busy.value ||
-      (unverified.value &&
-        !window.confirm('Return to the library and discard this unverified download receipt?'))
+      (atRisk.value &&
+        !window.confirm('Return to the library and discard export progress and receipts?'))
     )
       return false
     reset()
     return true
   }
-  function send() {
-    const format = orientation.value
-    const current = review
-    if (!current || !format || !available.value?.includes(format) || receipt.value) return
-    return run(async (session) => {
+  function choose() {
+    if (!pick || view.value?.started) return
+    return run(async (engine, session) => {
       try {
-        const result = await current.send(format)
+        const handle = await pick({ mode: 'readwrite' })
+        if (request?.engine !== engine) return
         session.guard()
-        receipt.value = result
-      } finally {
-        if (review === current && !session.signal.aborted) {
-          available.value = current.formats
-          if (!available.value?.includes(format)) orientation.value = undefined
-        }
+        pickerHint.value = false
+        folder = handle
+        folderName.value = handle.name
+        denied.value = false
+      } catch (cause) {
+        if (request?.engine !== engine) return
+        if (cause instanceof DOMException && cause.name === 'AbortError') pickerHint.value = true
+        else denied.value = true
       }
     })
   }
-  function checkFile(file: File) {
-    const saved = receipt.value
-    if (!saved) return
-    return run(async (session) => {
-      verification.value = ''
-      await session.ready()
-      const match = await verify(file, saved)
-      session.guard()
-      verification.value = match ? 'Verified' : 'File does not match. Choose the downloaded MP4.'
+  function browser() {
+    if (busy.value || view.value?.started) return
+    pickerHint.value = false
+    folder = undefined
+    folderName.value = ''
+    denied.value = false
+  }
+  function send() {
+    if (denied.value) return
+    return run(async (engine) => {
+      timer = setInterval(() => {
+        if (request?.engine === engine) metrics.value = engine.metrics()
+      }, 300)
+      await engine.send(folder)
     })
+  }
+  function checkFile(file: File) {
+    return run((engine) => engine.checkFile(file))
+  }
+  function finishVerification() {
+    return run((engine) => engine.finishVerification())
   }
   function warnBeforeUnload(e: BeforeUnloadEvent) {
     e.preventDefault()
     e.returnValue = ''
   }
   watch(
-    () => !!request.value && (busy.value || unverified.value),
+    () => busy.value || atRisk.value,
     (atRisk) => {
       if (atRisk) window.addEventListener('beforeunload', warnBeforeUnload)
       else window.removeEventListener('beforeunload', warnBeforeUnload)
     },
+    { flush: 'sync' },
   )
-  onScopeDispose(() => window.removeEventListener('beforeunload', warnBeforeUnload))
+  onScopeDispose(() => {
+    reset()
+    window.removeEventListener('beforeunload', warnBeforeUnload)
+  })
   return {
-    active: computed(() => !!request.value),
-    clip: computed(() => request.value?.clip),
-    format: computed(() => request.value?.format),
+    active: computed(() => !!view.value),
+    view: computed(() => (view.value && readonly(view.value))!),
+    metrics: readonly(metrics),
     busy: readonly(busy),
     error: readonly(error),
-    available: readonly(available),
-    orientation: readonly(orientation),
-    receipt: readonly(receipt),
-    verification: readonly(verification),
-    choose(format: Orientation) {
-      if (!busy.value && available.value?.includes(format)) orientation.value = format
-    },
+    folderName: readonly(folderName),
+    denied: readonly(denied),
+    pickerHint: readonly(pickerHint),
+    supportsFolder: !!pick,
     open,
     reset,
     back,
     check,
     send,
+    choose,
+    browser,
     checkFile,
+    finishVerification,
   }
 }

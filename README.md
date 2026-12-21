@@ -1,8 +1,28 @@
 # Channel Clips Exporter
 
-A client-side tool for broadcasters to browse and export clips from their Twitch channel, including clips made by viewers. Search and filter the channel inventory, preview clips through Twitch, and select clips across pages. Phase 2 reviews exactly one selected clip and downloads one MP4 per confirmation. Verify the saved file locally. Multi-clip export is planned for Phase 3.
+A client-side tool for broadcasters to browse and export clips from their Twitch channel, including clips made by viewers. Search and filter the channel inventory, preview clips through Twitch, and select clips across pages. Review one or many clips and download the available landscape and portrait versions as individual MP4s.
 
 The library scans from channel creation through the start of the scan. Twitch does not report an authoritative inventory total. If a date window could not be checked, the library shows the clips retrieved so far and offers to retry the unresolved windows.
+
+## Batch review and export
+
+1. Select clips across pages and filters. The library estimates the maximum for your chosen format. **Review export** freezes the selection, including hidden clips, and checks [Twitch’s temporary download links](https://dev.twitch.tv/docs/api/reference/clips#get-clips-download) in batches of up to ten. Review search and status filters only change which rows you see.
+2. **Unavailable** means Twitch has no version in that orientation. **Could not check** means availability is unresolved. Retry those checks or download just the ready files. If a later check finds more files, start another download from the same review. Completed files stay out of subsequent batches.
+3. Keep the tab open. One transfer runs at a time. The app retries transient media failures after 2, 5 and 15 seconds and refreshes rejected links separately. Speed reflects received bytes. Size and remaining transfer time appear only with stable measurements and sufficient evidence for each remaining format.
+
+### Browser downloads, including Firefox
+
+Make a dedicated empty subfolder. Note your current download settings, temporarily choose the new folder, turn off individual prompts and allow multiple downloads if asked. Use **Settings → General → Files and Applications → Downloads** in Firefox or **Settings → Downloads** in Chrome and Edge. The app suggests unique names. The browser resolves conflicts on disk and may block downloads. **Sent to browser** confirms handoff only. Check the browser’s download list, then restore your settings. When there is one browser receipt, choose the saved MP4 to verify it locally, even if renamed.
+
+### Direct folder access
+
+Where supported, use **Choose folder** before starting. The browser may refuse Desktop or another protected directory. Try a dedicated empty subfolder. The app checks for existing names and adds numbered suffixes. Avoid other writers in that folder during the export because the [browser’s file creation API](https://developer.mozilla.org/en-US/docs/Web/API/FileSystemDirectoryHandle/getFileHandle) cannot reserve an absent name atomically. **Saved** means the write stream closed. After the batch, the app reads back each saved file once. **Verified** means the size and SHA-256 match. Nothing is uploaded. A write failure stops further writes and may leave an empty file.
+
+If session validation interrupts automatic verification, keep the review open. Once the connection recovers, choose **Finish verification** to check only the outstanding saves in the original folder. Downloading the remaining files also includes those saves in the next verification pass. Neither action downloads an already saved file again.
+
+### Current limits
+
+Receipts, hashes, signed links, directory handles and progress stay in tab memory. Sign-out, reload and the absolute 24-hour session deadline clear them. Keep browser downloads in view after handoff. Phase 4 will add manual folder verification, selective retries, pause, cancel and continuation, offline recovery and full navigation confirmations. For now, review results before leaving. A new review can download the same files again.
 
 ## Development
 
@@ -33,4 +53,4 @@ npm run build
 
 The browser tests mock Twitch authorization, Helix, media and the clip iframe. Use a configured public client ID or set a dummy public ID for a test-only server. To exercise the production build, run `npm run build`, set `PLAYWRIGHT_PRODUCTION=1` in the environment, and run `npm run test:e2e`. Playwright starts a preview on port 5174 for that run. Optional environment overrides are `CHROMIUM_CHANNEL` and `FIREFOX_PATH` for installed Playwright-compatible browsers. Traces, video and automated failure screenshots are disabled.
 
-See the [Phase 2 real-account acceptance checklist](docs/phase-2-acceptance.md), the [Phase 1 checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).
+See the [Phase 3 real-account acceptance checklist](docs/phase-3-acceptance.md), the [Phase 2 real-account acceptance checklist](docs/phase-2-acceptance.md), the [Phase 1 checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).

@@ -44,12 +44,11 @@ function createAppState() {
   }
   function openReview(trigger: HTMLElement) {
     const session = auth.current.value
-    const clip = library.selectedClip.value
-    // Phase 2 reviews exactly one selected clip.
-    if (!session || !clip || review.active.value || inventory.loading.value) return
+    const clips = library.selectedClips.value
+    if (!session || !clips.length || review.active.value || inventory.loading.value) return
     libraryScroll = window.scrollY
     reviewTrigger = trigger
-    void review.open(session, clip, prefs.value.format)
+    void review.open(session, clips, prefs.value.format)
     void nextTick(() => window.scrollTo(0, 0))
   }
   async function back() {
