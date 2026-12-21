@@ -13,7 +13,7 @@ import type { Clip, LibraryClip } from './clips'
 export function useInventory() {
   const clips = shallowRef<readonly LibraryClip[]>([])
   const found = new Map<string, Clip>()
-  const games = new Map<string, string>()
+  const games = new Map<string, string | null>()
   const loading = ref(false)
   const count = ref(0)
   const issues = shallowRef<readonly ScanIssue[]>([])
@@ -77,7 +77,7 @@ export function useInventory() {
         metadataFailed.value = unresolvedGames
         clips.value = Array.from(found.values(), (clip) => ({
           ...clip,
-          game: games.get(clip.game_id) || 'Unknown game',
+          game: games.get(clip.game_id) ?? null,
         }))
       }
     } catch (cause) {

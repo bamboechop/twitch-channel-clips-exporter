@@ -13,7 +13,7 @@ import {
 } from '@lucide/vue'
 import { useApp } from '../app/context'
 import IllustratedState from '../ui/IllustratedState.vue'
-import { clipDate, clipTitle, creatorName, type LibraryClip } from './clips'
+import { clipDate, clipTitle, creatorName, gameName, type LibraryClip } from './clips'
 import { columns } from './useClipLibrary'
 import LibraryFilters from './LibraryFilters.vue'
 import LibraryPages from './LibraryPages.vue'
@@ -24,7 +24,7 @@ import ClipPreview from './ClipPreview.vue'
 import './library-base.css'
 import './library.css'
 
-const { reset, inventory, library } = useApp()
+const { reset, inventory, library, prefs } = useApp()
 const { loading, clips, count, issues, metadataFailed, error, retry, retryMetadata, refresh } =
   inventory
 const {
@@ -87,7 +87,7 @@ function scrollToList() {
   const offset = el.parentElement.getBoundingClientRect().top - parseFloat(getComputedStyle(el).top)
   if (offset < 0) window.scrollBy(0, offset)
 }
-watch([page, filters, order], scrollToList, { flush: 'post' })
+watch([page, filters, order, () => prefs.value.pageSize], scrollToList, { flush: 'post' })
 watch(
   open,
   (enabled) => {
@@ -178,12 +178,13 @@ watch(
 
         <div class="sheet">
           <div v-if="loading" class="bulk loading-clips">
-            <span role="status"
-              ><LoaderCircle class="spin" />{{
-                clips.length ? 'Checking remaining clips…' : 'Finding your clips…'
-              }}
-              <template v-if="count">{{ count }} found</template></span
-            >
+            <span role="status">
+              <LoaderCircle class="spin" />
+              <span>
+                {{ clips.length ? 'Checking remaining clips…' : 'Finding your clips…' }}
+                <template v-if="count">{{ count }} found</template>
+              </span>
+            </span>
             <button class="plain" @click="reset">Cancel and sign out</button>
           </div>
           <div v-else-if="partial || error" class="bulk incomplete-clips">
@@ -291,7 +292,7 @@ watch(
                   >
                 </button>
               </span>
-              <span role="cell" :title="clip.game">{{ clip.game }}</span>
+              <span role="cell" :title="gameName(clip)">{{ gameName(clip) }}</span>
               <span role="cell">{{ (clip.view_count || 0).toLocaleString() }}</span>
               <span role="cell">{{ clipDate(clip) }}</span>
             </div>

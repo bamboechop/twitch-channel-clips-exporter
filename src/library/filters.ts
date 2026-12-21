@@ -1,4 +1,4 @@
-import { creatorName, type LibraryClip } from './clips'
+import { creatorName, gameName, type LibraryClip } from './clips'
 
 export const facets = { game: 'Game', creator: 'Creator', language: 'Language' }
 export type Facet = keyof typeof facets
@@ -21,6 +21,9 @@ export function filterDefaults() {
 }
 export type Filters = ReturnType<typeof filterDefaults>
 export type FacetOption = { id: string; label: string; count: number }
+export const unknownGameId = ''
+export const gameFacetId = (clip: LibraryClip) =>
+  clip.game === null ? unknownGameId : clip.game_id
 const languages = new Intl.DisplayNames('en', { type: 'language' })
 function languageName(code: string) {
   if (!code) return 'Unknown language'
@@ -44,9 +47,9 @@ export function indexClips(clips: readonly LibraryClip[]) {
   return clips.map((clip) => ({
     clip,
     timestamp: Date.parse(clip.created_at),
-    words: [clip.title, clip.creator_name, clip.game].join(' ').toLocaleLowerCase(),
+    words: [clip.title, clip.creator_name, gameName(clip)].join(' ').toLocaleLowerCase(),
     facets: {
-      game: { id: clip.game_id || '', label: clip.game },
+      game: { id: gameFacetId(clip), label: gameName(clip) },
       creator: { id: clip.creator_id || clip.creator_name || '', label: creatorName(clip) },
       language: { id: clip.language || '', label: languageName(clip.language) },
     },

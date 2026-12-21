@@ -100,7 +100,7 @@ describe('channel inventory scan', () => {
     expect(collect).not.toHaveBeenCalled()
   })
   it('deduplicates game lookups, batches at 100 and keeps missing games', async () => {
-    const cache = new Map<string, string>()
+    const cache = new Map<string, string | null>()
     const get = vi.fn(async (_: string, ids: URLSearchParams) =>
       ids
         .getAll('id')
@@ -111,7 +111,7 @@ describe('channel inventory scan', () => {
     const session = { get } as unknown as TwitchSession
     expect(await resolveGames(session, [...ids, '1', ''], cache, signal())).toBe(false)
     expect(get.mock.calls.map(([, p]) => p.size)).toEqual([100, 37])
-    expect(cache.get('100')).toBe('Unknown game')
+    expect(cache.get('100')).toBeNull()
     await resolveGames(session, ids, cache, signal())
     expect(get).toHaveBeenCalledTimes(2)
   })

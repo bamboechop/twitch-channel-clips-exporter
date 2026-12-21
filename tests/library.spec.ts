@@ -92,6 +92,15 @@ test('selects across pages, keeps hidden selections, and restores the library fr
   await expect(page.getByLabel('Sort', { exact: true })).toHaveValue('views:1')
   await expect(pick(page).first()).toBeChecked()
   await expect(page.getByRole('button', { name: 'Review export' })).toBeFocused()
+
+  await search(page).fill('13')
+  await page.getByRole('button', { name: /Selected only 1/ }).click()
+  await expect(rows(page)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Clear all (1)' }).click()
+  await expect(page.getByRole('button', { name: /Selected only 0/ })).toBeDisabled()
+  await expect.poll(() => rows(page).count()).toBeGreaterThan(1)
+  await expect(search(page)).toHaveValue('13')
+  await expect(page.getByLabel('Sort', { exact: true })).toHaveValue('views:1')
 })
 
 test('filters, expands facets, handles no matches and persists only preferences', async ({
@@ -269,7 +278,10 @@ test('distinguishes an empty channel from a failed scan and cancels pending requ
   }
 })
 
-test('retries game names without reloading any clips', async ({ page }) => {
+test('groups unknown games and keeps the selected game filter when names recover', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
   let clipReads = 0
   let gamesFail = true
   await page.route('https://api.twitch.tv/helix/games?**', (r) =>
@@ -277,24 +289,94 @@ test('retries game names without reloading any clips', async ({ page }) => {
       ? r.fulfill({ status: 400 })
       : r.fulfill({ json: { data: [{ id: 'game-0', name: 'Recovered game' }] } }),
   )
-  const rows = [clip(0), clip(1)]
+  const fixtures = [clip(0), clip(1)]
   await openLibrary(
     page,
-    rows,
+    fixtures,
     (r) => {
       clipReads++
-      return r.fulfill({ json: { data: rows } })
+      return r.fulfill({ json: { data: fixtures } })
     },
     false,
   )
   await expect(page.getByText('Some game names could not be loaded.')).toBeVisible()
-  await expect(page.getByText('Unknown game', { exact: true })).toHaveCount(2)
+  await expect(rows(page).getByText('Unknown game', { exact: true })).toHaveCount(2)
+  await pick(page).last().check()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  const games = page.getByRole('group', { name: 'Game', exact: true })
+  await expect(games.getByRole('checkbox')).toHaveCount(1)
+  await games.getByRole('checkbox', { name: 'Unknown game 2' }).check()
+
   gamesFail = false
   await page.getByRole('button', { name: 'Retry game names' }).click()
-  await expect(page.getByText('Recovered game', { exact: true })).toBeVisible()
-  await expect(page.getByText('Unknown game', { exact: true })).toHaveCount(1)
+  await expect(games.getByRole('checkbox', { name: 'Recovered game 1' })).toBeChecked()
+  await expect(games.getByRole('checkbox', { name: 'Unknown game 1' })).toBeChecked()
+  await expect(rows(page).getByText('Unknown game', { exact: true })).toHaveCount(1)
+  await expect(pick(page).last()).toBeChecked()
   expect(clipReads).toBe(1)
 })
+
+test('changing export format preserves the scrolled and filtered library page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openLibrary(page, fixtures)
+  await search(page).fill('Highlight')
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  await page.getByLabel('Minimum views').fill('370')
+  await page.getByRole('button', { name: 'Close filters' }).click()
+  await page.getByRole('combobox', { name: 'Sort', exact: true }).selectOption('views:1')
+  await topPages(page).getByLabel('Jump to page').selectOption('2')
+  await expect(topPages(page)).toContainText('26–50 of 100')
+  const firstTitle = await rows(page).first().locator('.caption strong').textContent()
+  await pick(page).nth(10).check()
+  await page.evaluate(() => window.scrollTo(0, 620))
+  const scroll = await page.evaluate(() => window.scrollY)
+  expect(scroll).toBeGreaterThan(500)
+
+  for (const format of ['Landscape', 'Portrait', 'Both formats']) {
+    const option = page.getByRole('button', { name: format, exact: true })
+    await option.click()
+    await expect(option).toHaveAttribute('aria-pressed', 'true')
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll)
+    await expect(topPages(page)).toContainText('26–50 of 100')
+    await expect(rows(page).first().locator('.caption strong')).toHaveText(firstTitle!)
+    await expect(pick(page).nth(10)).toBeChecked()
+    await expect(search(page)).toHaveValue('Highlight')
+    await expect(page.getByRole('combobox', { name: 'Sort', exact: true })).toHaveValue('views:1')
+  }
+})
+
+for (const [width, height] of [
+  [320, 800],
+  [390, 844],
+  [1440, 900],
+]) {
+  test(`keeps the first clip row in place when loading completes at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    let release!: () => void
+    const pause = new Promise<void>((complete) => {
+      release = complete
+    })
+    await openLibrary(page, fixtures, async (r) => {
+      const cursor = new URL(r.request().url()).searchParams.get('after')
+      if (cursor) await pause
+      return r.fulfill({
+        json: cursor
+          ? { data: fixtures.slice(100) }
+          : { data: fixtures.slice(0, 100), pagination: { cursor: 'next' } },
+      })
+    })
+    await expect(page.getByRole('status').filter({ hasText: '100 found' })).toBeVisible()
+    const skeleton = (await page.locator('.placeholder-row').first().boundingBox())!
+    release()
+    await expect(rows(page)).toHaveCount(25)
+    const loaded = (await rows(page).first().boundingBox())!
+    expect(Math.abs(loaded.y - skeleton.y)).toBeLessThan(1)
+  })
+}
 
 test('keeps the toolbar sticky and restores the current page and scroll after review', async ({
   page,

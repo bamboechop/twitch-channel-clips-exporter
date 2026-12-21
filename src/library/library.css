@@ -367,17 +367,25 @@ html:has(.filter-drawer[open]) {
     font-size: 12px;
   }
 
-  .library-bulk {
+  .library-bulk,
+  .loading-clips {
     gap: 5px 8px;
     font-size: 12px;
     padding-block: 6px;
   }
-  .library-bulk .plain {
+  .library-bulk .plain,
+  .loading-clips .plain {
     font-size: 12px;
     padding: 0;
   }
   .library-bulk label {
     gap: 5px;
+  }
+  .loading-clips {
+    flex-wrap: nowrap;
+  }
+  .loading-clips .plain {
+    flex: none;
   }
 }
 @media (max-width: 365px) {

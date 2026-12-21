@@ -112,7 +112,7 @@ export async function clipPage(
 export async function resolveGames(
   session: TwitchSession,
   ids: string[],
-  cache: Map<string, string>,
+  cache: Map<string, string | null>,
   signal: AbortSignal,
 ) {
   const pending = [...new Set(ids)].filter((id) => id && !cache.has(id))
@@ -126,7 +126,7 @@ export async function resolveGames(
         signal,
       )
       const names = new Map(games.map((game) => [game.id, game.name]))
-      for (const id of batch) cache.set(id, names.get(id) || 'Unknown game')
+      for (const id of batch) cache.set(id, names.get(id) || null)
     } catch (error) {
       signal.throwIfAborted()
       if (error instanceof SessionError) throw error

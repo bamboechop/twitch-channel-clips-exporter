@@ -7,12 +7,14 @@ import {
   type ColumnDef,
 } from '@tanstack/vue-table'
 import { sortOrder, type Preferences, type SortKey } from '../app/preferences'
-import { creatorName, clipTitle, type LibraryClip } from './clips'
+import { creatorName, clipTitle, gameName, type LibraryClip } from './clips'
 import {
   facetKeys,
   filterClips,
   filterDefaults,
+  gameFacetId,
   indexClips,
+  unknownGameId,
   type Filters,
   type Facet,
 } from './filters'
@@ -25,7 +27,7 @@ const accessors = {
   seconds: (clip: LibraryClip) => clip.duration,
   title: clipTitle,
   creator: creatorName,
-  game: (clip: LibraryClip) => clip.game,
+  game: gameName,
 }
 const definitions: ColumnDef<LibraryClip>[] = Object.entries(accessors).map(([id, accessorFn]) => ({
   id,
@@ -47,16 +49,18 @@ export function useClipLibrary(
   const filters = ref(filterDefaults())
   const selected = shallowRef(new Set<string>())
   const page = ref(1)
-  const order = computed(() => sortOrder(prefs.value.sort))
+  const pageSize = computed(() => prefs.value.pageSize)
+  const sortPreference = computed(() => prefs.value.sort)
+  const order = computed(() => sortOrder(sortPreference.value))
   const sorting = computed(() => [order.value, { id: 'id', desc: false }])
-  const pagination = computed(() => ({ pageIndex: page.value - 1, pageSize: prefs.value.pageSize }))
+  const pagination = computed(() => ({ pageIndex: page.value - 1, pageSize: pageSize.value }))
   const indexed = computed(() => indexClips(clips.value))
   const emptySelection = new Set<string>()
   const filtered = computed(() =>
     filterClips(indexed.value, filters.value, filters.value.only ? selected.value : emptySelection),
   )
   const data = computed(() => filtered.value.matches)
-  const pages = computed(() => Math.max(1, Math.ceil(data.value.length / prefs.value.pageSize)))
+  const pages = computed(() => Math.max(1, Math.ceil(data.value.length / pageSize.value)))
   const table = useVueTable({
     get data() {
       return data.value
@@ -135,6 +139,7 @@ export function useClipLibrary(
     )
   }
   function clearSelection() {
+    if (filters.value.only) setFilters({ only: false })
     selected.value = new Set()
   }
   function sort(
@@ -151,6 +156,24 @@ export function useClipLibrary(
   function go(p: number) {
     if (Number.isInteger(p)) page.value = Math.max(1, Math.min(p, pages.value))
   }
+  watch(
+    clips,
+    (current, previous) => {
+      const active = filters.value.game
+      if (!active.includes(unknownGameId)) return
+      // Keep the categories selected through Unknown game checked as their names become available.
+      const unresolved = new Set(
+        previous.filter((clip) => clip.game === null).map((clip) => clip.game_id),
+      )
+      const choices = new Set(active.filter((id) => id !== unknownGameId))
+      for (const clip of current) {
+        if (unresolved.has(clip.game_id)) choices.add(gameFacetId(clip))
+      }
+      if (choices.size !== active.length || active.some((id) => !choices.has(id)))
+        filters.value = { ...filters.value, game: [...choices] }
+    },
+    { flush: 'sync' },
+  )
   watch(pages, () => go(page.value), { flush: 'sync' })
   return {
     filters: readonly(filters),
@@ -169,7 +192,7 @@ export function useClipLibrary(
     pages,
     rows,
     sorted,
-    start: computed(() => (page.value - 1) * prefs.value.pageSize),
+    start: computed(() => (page.value - 1) * pageSize.value),
     shown: computed(() =>
       data.value.reduce((n, clip) => n + Number(selected.value.has(clip.id)), 0),
     ),

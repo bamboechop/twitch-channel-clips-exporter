@@ -457,7 +457,7 @@
   flex-wrap: wrap;
   position: relative;
 }
-.loading-clips span,
+.loading-clips > [role='status'],
 .incomplete-clips > span {
   display: flex;
   align-items: center;
@@ -568,6 +568,11 @@
 .app .availability .ghost {
   height: 38px;
   width: 75%;
+}
+@media (max-width: 910px) {
+  .app .availability .ghost {
+    height: 1lh;
+  }
 }
 .app .incomplete-clips > span > svg {
   flex: 0 0 17px;

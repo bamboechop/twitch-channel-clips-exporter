@@ -13,7 +13,7 @@ import {
   X,
 } from '@lucide/vue'
 import { useApp } from '../app/context'
-import { clipDate, clipTitle, creatorName, type LibraryClip } from './clips'
+import { clipDate, clipTitle, creatorName, gameName, type LibraryClip } from './clips'
 import { clipEmbed, clipLink } from '../twitch/embed'
 import ClipThumbnail from './ClipThumbnail.vue'
 import './preview.css'
@@ -46,7 +46,7 @@ const tiles = computed(() => {
 })
 const facts = computed(() => [
   { icon: UserRound, label: 'Clipped by', value: creatorName(clip.value) },
-  { icon: Gamepad2, label: 'Game', value: clip.value.game },
+  { icon: Gamepad2, label: 'Game', value: gameName(clip.value) },
   { icon: CalendarDays, label: 'Created', value: clipDate(clip.value) },
   { icon: Eye, label: 'Views', value: (clip.value.view_count || 0).toLocaleString() + ' views' },
   { icon: Layers, label: 'Formats', value: 'Checked at review' },

@@ -15,9 +15,10 @@ export interface Clip {
   embed_url: string
 }
 
-export type LibraryClip = Clip & { game: string }
+export type LibraryClip = Clip & { game: string | null }
 export const clipTitle = (clip: Clip) => clip.title || 'Untitled clip'
 export const creatorName = (clip: Clip) => clip.creator_name || 'Unknown creator'
+export const gameName = (clip: LibraryClip) => clip.game ?? 'Unknown game'
 export const clipDate = (clip: Clip) => dateFormat.format(Date.parse(clip.created_at))
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' })
 export function clipDuration(clip: Clip) {
