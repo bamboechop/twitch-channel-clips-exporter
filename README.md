@@ -1,6 +1,16 @@
-# Twitch channel clips exporter
+# Channel Clips Exporter
 
-Local browser proof of concept for exporting clips from the signed-in broadcaster’s own channel. The title describes the tool. A public brand has not been chosen. The earlier [name screening](docs/clipcrate-name.md) is historical.
+## Approved UI prototype
+
+This branch preserves the approved design and the earlier browser proof of concept. With Node 24 and npm, run `npm ci` and `npm run dev`, then open the [prototype welcome screen](http://localhost:5173/?variant=final&step=welcome). No Twitch account or environment file is needed for the prototype.
+
+Use the bottom menu to jump between scenarios, including browser downloads, a folder picker, canceling an export and continuing with the remaining files. The [23-clip library](http://localhost:5173/?variant=final&step=library) starts with everything selected. The [137-clip library](http://localhost:5173/?variant=final&step=library&sample=large) exercises filtering and pagination.
+
+The prototype simulates sign-in, video playback, file transfers, folder access and verification. The `variant` query parameter opens it only in development. Opening the root URL without that parameter runs the separate Twitch proof of concept described below.
+
+## Browser proof of concept
+
+Local browser proof of concept for exporting clips from the signed-in broadcaster’s own channel.
 
 The [live trial results and v1 design notes](docs/proof-of-concept-results.md) record the successful 35-file export and recovery test.
 
