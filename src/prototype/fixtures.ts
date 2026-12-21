@@ -42,22 +42,63 @@ const rows = [
   ['Fliegende Autos gibt’s wirklich, ich schwör!', '2023-02-20', 57, 547, 'Alpine Drift'],
   ['Advent of Vue - Day 17', '2022-12-23', 30, 171, 'Software Development'],
 ] as const
-export const clips = rows.map(([title, date, duration, views, game], id) => ({
-  id,
-  title,
-  date,
-  game,
-  views,
-  portrait: [0, 1, 2, 3, 8, 9, 10, 11, 12, 14, 15, 16].includes(id),
-  creator: ['stesi', 'pixelpanda', 'bamboechop', 'nighthike', 'toasty'][id % 5],
-  day: new Date(date + 'T12:00:00').toLocaleDateString('en-GB', {
-    month: 'short',
-    year: 'numeric',
-    day: 'numeric',
+function sample(
+  [title, date, duration, views, game]: readonly [string, string, number, number, string],
+  id: number,
+) {
+  return {
+    id,
+    title,
+    date,
+    game,
+    views,
+    portrait:
+      id < rows.length ? [0, 1, 2, 3, 8, 9, 10, 11, 12, 14, 15, 16].includes(id) : id % 3 !== 0,
+    featured: id % 7 === 0,
+    language: id % 4 === 1 ? 'English' : 'German',
+    creator: ['stesi', 'pixelpanda', 'bamboechop', 'nighthike', 'toasty'][id % 5],
+    day: new Date(date + 'T12:00:00').toLocaleDateString('en-GB', {
+      month: 'short',
+      year: 'numeric',
+      day: 'numeric',
+    }),
+    seconds: duration,
+    duration: duration === 60 ? '1:00' : '0:' + String(duration).padStart(2, '0'),
+  }
+}
+export const clips = rows.map(sample)
+// A separate synthetic inventory exercises pagination without changing the 35-file trial.
+const titles = [
+  'Just in time',
+  'Ab ins Wochenende',
+  'Almost a record',
+  'Eine Runde noch',
+  'Perfect landing',
+  'Das war knapp',
+  'Unexpected company',
+  'Secret shortcut',
+  'Wer hat das gesehen?',
+  'So close!',
+  'One last try',
+  'Das gibt’s doch nicht',
+]
+const games = ['Alpine Drift', 'Lost Signal', 'Pine Valley', 'Dust Trails', 'Software Development']
+export const largeLibrary = [
+  ...clips,
+  ...Array.from({ length: 114 }, (_, i) => {
+    const date = new Date(Date.UTC(2026, 6, 1) - Math.floor(1280 * (i / 114) ** 1.5) * 86400000)
+    return sample(
+      [
+        titles[i % titles.length],
+        date.toISOString().slice(0, 10),
+        5 + ((i * 23) % 56),
+        12 + ((i * 347) % 2137),
+        games[(i * 3 + Math.floor(i / 5)) % 5],
+      ],
+      i + clips.length,
+    )
   }),
-  seconds: duration,
-  duration: duration === 60 ? '1:00' : '0:' + String(duration).padStart(2, '0'),
-}))
+]
 export type Clip = (typeof clips)[number]
 
 export const steps = ['library', 'review', 'download', 'check', 'missing', 'verified']

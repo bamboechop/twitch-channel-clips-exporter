@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Filmstrip clip preview at /?variant=C&step=preview. Only sample data is used.
+// Compare library controls at /?variant=A|B|C&step=library&sample=large.
 import { ref, computed, watch } from 'vue'
 import {
   ArrowRight,
@@ -9,12 +9,11 @@ import {
   TriangleAlert,
   RotateCcw,
   ArrowUpDown,
-  CalendarDays,
+  ArrowUp,
+  ArrowDown,
   Check,
-  ChevronDown,
   Layers,
   Monitor,
-  Search,
   SlidersHorizontal,
   Smartphone,
   X,
@@ -28,26 +27,26 @@ import ClipPreview from './ClipPreview.vue'
 import PrototypeSwitcher from './PrototypeSwitcher.vue'
 import StateIllustrated from './StateIllustrated.vue'
 import { isState, states, useStates } from './states'
-import { clips, steps, type Clip } from './fixtures'
+import LibraryTools from './LibraryTools.vue'
+import LibraryPages from './LibraryPages.vue'
+import LibraryFilters from './LibraryFilters.vue'
+import { columns, useLibrary } from './library'
+import { clips as trial, largeLibrary, steps, type Clip } from './fixtures'
 import './prototype.css'
 import './export.css'
 import './landing.css'
 import './states.css'
 import './preview.css'
+import './library.css'
 document.title = 'Channel Clips Exporter · UI prototype'
 
-const mode = ref(2),
-  query = ref(''),
-  date = ref(''),
-  game = ref(''),
-  minimum = ref(0),
-  only = ref(false),
-  sort = ref('Newest'),
-  from = ref(''),
-  to = ref('')
+const params = new URLSearchParams(location.search)
+const large = ref(params.get('sample') === 'large')
+const clips = computed(() => (large.value ? largeLibrary : trial))
+const mode = ref(2)
 const formats = ['Landscape', 'Portrait', 'Both formats']
-const chosen = ref(new Set(clips.map((c) => c.id)))
-const selection = computed(() => clips.filter((c) => chosen.value.has(c.id)))
+const chosen = ref(new Set(large.value ? [] : trial.map((c) => c.id)))
+const selection = computed(() => clips.value.filter((c) => chosen.value.has(c.id)))
 const n = computed(() => chosen.value.size)
 
 const f = createFlow(selection, mode, () => jump('verifying', true))
@@ -67,42 +66,19 @@ const signedOut = computed(() =>
 )
 const pendingLibrary = computed(() => state.value === 'loading' || state.value === 'partial')
 const keepLoaded = ref(false)
-const filtered = computed(() =>
-  clips
-    .filter(
-      (c) =>
-        (!only.value || chosen.value.has(c.id)) &&
-        (!date.value ||
-          (date.value === 'Custom' &&
-            (!from.value || c.date >= from.value) &&
-            (!to.value || c.date <= to.value)) ||
-          c.date.startsWith(date.value)) &&
-        (!game.value || c.game === game.value) &&
-        c.views >= minimum.value &&
-        [c.title, c.creator, c.game].join(' ').toLowerCase().includes(query.value.toLowerCase()),
-    )
-    .sort((a, b) =>
-      sort.value === 'Most views'
-        ? b.views - a.views
-        : sort.value === 'Oldest'
-          ? b.id - a.id
-          : a.id - b.id,
-    ),
-)
+const lib = useLibrary(clips, chosen)
+const filtered = computed(() => lib.filtered)
+const only = computed({ get: () => lib.filters.only, set: (value) => (lib.filters.only = value) })
 const visibleRows = computed(() => {
-  if (!pendingLibrary.value) return filtered.value
-  return state.value === 'partial' || keepLoaded.value ? clips.slice(0, 8) : []
+  if (!pendingLibrary.value) return lib.rows
+  return state.value === 'partial' || keepLoaded.value ? clips.value.slice(0, 8) : []
 })
 function retryLibrary() {
   keepLoaded.value = true
   jump('loading', true)
 }
-const shown = computed(() => filtered.value.filter((c) => chosen.value.has(c.id)).length)
-
-const filters = ref(false)
 const help = ref<HTMLDialogElement>()
 const preview = ref<{ rows: Clip[]; start: number }>()
-const all = computed(() => !!filtered.value.length && shown.value === filtered.value.length)
 function clearSelection() {
   chosen.value.clear()
   only.value = false
@@ -111,16 +87,21 @@ function toggle(id: number) {
   if (chosen.value.has(id)) chosen.value.delete(id)
   else chosen.value.add(id)
 }
-function bulk() {
-  const remove = all.value
-  for (const c of filtered.value) remove ? chosen.value.delete(c.id) : chosen.value.add(c.id)
-}
 function resetFilters() {
-  only.value = false
-  query.value = game.value = from.value = to.value = date.value = ''
-  minimum.value = 0
-  sort.value = 'Newest'
-  filters.value = false
+  lib.clear()
+  lib.page = 1
+  lib.sort = 'date'
+  lib.desc = true
+}
+function changeInventory(big: boolean) {
+  large.value = big
+  const url = new URL(location.href)
+  if (big) url.searchParams.set('sample', 'large')
+  else url.searchParams.delete('sample')
+  history.replaceState(null, '', url)
+  chosen.value = new Set(big ? [] : trial.map((c) => c.id))
+  resetFilters()
+  mode.value = 2
 }
 watch(filtered, (list) => {
   if (list.length && state.value === 'nomatch') jump('library')
@@ -147,7 +128,7 @@ function navigate(key: string) {
   const page = steps.indexOf(key)
   if (page === 3 && f.page === 3) return
   if (page && !f.total) {
-    chosen.value = new Set(clips.map((c) => c.id))
+    chosen.value = new Set(clips.value.map((c) => c.id))
     mode.value = 2
   }
   f.go(page)
@@ -159,6 +140,17 @@ function chooseScenario(key: string) {
     open(filtered.value[0])
     return
   }
+  if (key === 'large') {
+    changeInventory(true)
+    jump('library')
+    window.scrollTo(0, 0)
+    return
+  }
+  if (
+    large.value &&
+    ['library', 'interrupted', 'partial', 'portrait', 'empty', 'welcome'].includes(key)
+  )
+    changeInventory(false)
   keepLoaded.value = false
   if (state.value === 'nomatch' || ['loading', 'partial'].includes(key)) resetFilters()
   if (isState(key)) {
@@ -166,22 +158,22 @@ function chooseScenario(key: string) {
     if (key === 'nomatch') {
       welcome.value = false
       resetFilters()
-      query.value = 'Minecraft'
+      lib.filters.query = 'Minecraft'
     } else if (['portrait', 'interrupted', 'empty'].includes(key) || !f.total) {
       resetFilters()
-      chosen.value = new Set(clips.map((c) => c.id))
+      chosen.value = new Set(clips.value.map((c) => c.id))
       mode.value = 2
     }
     if (key === 'portrait') {
-      chosen.value = new Set(clips.filter((c) => !c.portrait).map((c) => c.id))
+      chosen.value = new Set(clips.value.filter((c) => !c.portrait).map((c) => c.id))
       mode.value = 1
     }
   }
   jump(key)
 }
 if (state.value) chooseScenario(state.value)
-const params = new URLSearchParams(location.search)
-if (params.get('step') === 'preview') open(clips[Number(params.get('clip'))] ?? clips[0])
+if (params.get('step') === 'preview')
+  open(clips.value[Number(params.get('clip'))] ?? clips.value[0])
 function recover(key: string, primary: boolean) {
   if (state.value === 'portrait' && primary) mode.value = 0
   if (state.value === 'folder') f.folder = primary
@@ -191,8 +183,9 @@ function recover(key: string, primary: boolean) {
 function reset() {
   keepLoaded.value = false
   welcome.value = true
+  if (large.value) changeInventory(false)
   resetFilters()
-  chosen.value = new Set(clips.map((c) => c.id))
+  chosen.value = new Set(clips.value.map((c) => c.id))
   mode.value = 2
 
   f.go(0)
@@ -243,14 +236,18 @@ function reset() {
 
     <StateIllustrated v-if="illustrated" :scenario="illustrated" @go="recover" />
     <LandingPage v-else-if="welcome" @connect="jump('connecting', true)" />
-    <main v-else-if="!f.page" class="container" :class="{ 'library-pending': pendingLibrary }">
+    <main
+      v-else-if="!f.page"
+      class="container library-page"
+      :class="['browse-' + lib.layout, { 'library-pending': pendingLibrary }]"
+    >
       <div class="pageTitle library-title">
         <h1>
           Clip library <span v-if="pendingLibrary" class="ghost" aria-hidden="true"></span
           ><span v-else>{{ clips.length }}</span>
         </h1>
         <button
-          :disabled="pendingLibrary"
+          :disabled="pendingLibrary || (!n && !only)"
           class="plain"
           :class="{ highlight: only }"
           @click="only = !only"
@@ -260,47 +257,25 @@ function reset() {
         </button>
       </div>
       <LibraryTable>
+        <template #sidebar v-if="lib.layout === 1">
+          <aside class="filter-sidebar" :inert="pendingLibrary">
+            <div>
+              <strong><SlidersHorizontal />Filters</strong
+              ><button class="plain" @click="lib.clear()">Clear</button>
+            </div>
+            <LibraryFilters :lib="lib" />
+          </aside>
+        </template>
         <template #controls>
-          <div class="toolbar" :inert="pendingLibrary">
-            <label class="find"
-              ><Search /><input
-                v-model="query"
-                type="search"
-                placeholder="Search clips, games or creators"
-                aria-label="Search clips"
-            /></label>
-            <label class="select"
-              ><CalendarDays /><select v-model="date" aria-label="Date range">
-                <option value="">All time</option>
-                <option v-for="y in [2026, 2025, 2024, 2023, 2022]" :key="y">{{ y }}</option>
-                <option>Custom</option></select
-              ><ChevronDown
-            /></label>
-            <button
-              :class="{ highlight: filters || game || minimum }"
-              @click="filters = !filters"
-              :aria-expanded="filters"
-            >
-              <SlidersHorizontal />Filters
-            </button>
-          </div>
-          <div v-if="filters || date === 'Custom'" class="filters">
-            <template v-if="date === 'Custom'"
-              ><label>From <input type="date" v-model="from" /></label
-              ><label>Through <input type="date" v-model="to" /></label
-            ></template>
-            <template v-if="filters"
-              ><label
-                >Game<select v-model="game">
-                  <option value="">All games</option>
-                  <option v-for="g in new Set(clips.map((c) => c.game))" :key="g">{{ g }}</option>
-                </select></label
-              >
-              <label>Minimum views<input type="number" min="0" v-model="minimum" /></label
-            ></template>
-            <button class="plain" @click="resetFilters">Reset</button>
+          <div :inert="pendingLibrary">
+            <LibraryTools :lib="lib" />
+            <LibraryPages v-if="filtered.length && !pendingLibrary" :lib="lib" />
+            <div v-else-if="pendingLibrary" class="pages-placeholder"></div>
           </div>
         </template>
+        <template #footer
+          ><LibraryPages v-if="filtered.length && !pendingLibrary" :lib="lib"
+        /></template>
         <template #bulk>
           <div v-if="state === 'loading'" class="bulk loading-clips">
             <span role="status"
@@ -322,33 +297,40 @@ function reset() {
               <RotateCcw /><span>Retry<span class="extra-context"> remaining clips</span></span>
             </button>
           </div>
-          <div v-else-if="filtered.length" class="bulk">
-            <label
-              ><input
+          <div v-else-if="filtered.length" class="bulk library-bulk">
+            <label>
+              <input
                 type="checkbox"
-                :checked="all"
-                :indeterminate="!!shown && !all"
-                @change="bulk"
-                :disabled="!filtered.length"
+                :checked="lib.onPage === lib.rows.length"
+                :indeterminate="lib.onPage > 0 && lib.onPage < lib.rows.length"
+                @change="lib.bulk(false)"
               />
-              {{ all ? 'All' : 'Select all' }} {{ filtered.length }}
-              {{ query || only || date || game || minimum ? 'matching' : 'clips'
-              }}{{ all ? ' selected' : '' }}</label
-            >
-            <button class="plain" v-if="n" @click="clearSelection">Clear all</button>
-            <label class="sort"
-              ><ArrowUpDown /><select v-model="sort" aria-label="Sort">
-                <option>Newest</option>
-                <option>Oldest</option>
-                <option>Most views</option>
-              </select></label
-            >
+              {{ lib.layout === 2 ? 'Visible' : 'This page' }} ({{ lib.rows.length }})
+            </label>
+            <button class="plain" @click="lib.bulk(true)">
+              {{ lib.shown === filtered.length ? 'Deselect' : 'Select' }} all
+              {{ filtered.length }} matching
+            </button>
+            <button class="plain" v-if="n" @click="clearSelection">Clear all ({{ n }})</button>
           </div>
         </template>
         <template #table>
           <StateIllustrated v-if="!filtered.length" scenario="nomatch" @go="resetFilters" />
           <div v-else class="gridrow labels">
-            <span></span><span>Clip</span><span>Game</span><span>Views</span><span>Created</span>
+            <span></span
+            ><span v-for="(label, key) in columns" :key="key"
+              ><button
+                class="plain column-sort"
+                :class="{ highlight: lib.sort === key }"
+                :disabled="pendingLibrary"
+                :aria-label="'Sort by ' + label"
+                @click="lib.order(key)"
+              >
+                {{ label }}
+                <component
+                  :is="lib.sort !== key ? ArrowUpDown : lib.desc ? ArrowDown : ArrowUp"
+                /></button
+            ></span>
           </div>
           <div
             v-for="c in visibleRows"
@@ -402,7 +384,7 @@ function reset() {
               ><span v-if="pendingLibrary" class="ghost" aria-hidden="true"></span
               ><span v-else>{{ noun }}</span>
             </div>
-            <p v-if="n > shown" class="hint">{{ n - shown }} outside current filters</p>
+            <p v-if="n > lib.shown" class="hint">{{ n - lib.shown }} outside current filters</p>
             <div class="seg" aria-label="Export format">
               <button
                 v-for="(label, i) in formats"
@@ -477,7 +459,8 @@ function reset() {
     </dialog>
     <PrototypeSwitcher
       v-if="!preview"
-      :stage="demoScreen"
+      v-model:layout="lib.layout"
+      :stage="large && demoScreen === 'library' ? 'large' : demoScreen"
       :loading="loading"
       @scene="chooseScenario"
       @reset="jump('welcome')"

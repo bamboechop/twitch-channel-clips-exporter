@@ -117,7 +117,6 @@ function onKey(e: KeyboardEvent) {
 async function sync() {
   const url = new URL(location.href)
   url.searchParams.set('step', 'preview')
-  url.searchParams.set('variant', 'C')
   url.searchParams.set('clip', String(clip.value.id))
   history.replaceState(null, '', url)
   await nextTick()
