@@ -26,6 +26,15 @@ export function useSession() {
   let timer: ReturnType<typeof setInterval> | undefined
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined
 
+  function clearRedirect() {
+    try {
+      sessionStorage.removeItem(pendingKey)
+    } catch {
+      /* Storage can be disabled. */
+    }
+  }
+  // An abandoned sign-in is no longer needed on a fresh visit to the root.
+  if (location.pathname !== '/auth/callback') clearRedirect()
   function reset() {
     redirect?.abort()
     redirect = undefined
@@ -33,11 +42,7 @@ export function useSession() {
     current.value = undefined
     clearInterval(timer)
     clearTimeout(deadlineTimer)
-    try {
-      sessionStorage.removeItem(pendingKey)
-    } catch {
-      /* Storage can be disabled. */
-    }
+    clearRedirect()
     phase.value = 'welcome'
     login.value = error.value = connection.value = ''
     expiring.value = false
@@ -71,12 +76,23 @@ export function useSession() {
     if (phase.value === 'authenticated')
       connection.value = 'Connection lost. Reconnect to use Twitch.'
   }
+  function leaving() {
+    // A document in the back-forward cache retains JS memory, even with no persistent tokens.
+    if (phase.value === 'authenticated' || current.value) reset()
+  }
+  function restore(event: PageTransitionEvent) {
+    if (event.persisted && phase.value === 'connecting') reset()
+  }
+  window.addEventListener('pagehide', leaving)
+  window.addEventListener('pageshow', restore)
   document.addEventListener('visibilitychange', wake)
   window.addEventListener('focus', wake)
   window.addEventListener('online', wake)
   window.addEventListener('offline', offline)
   onScopeDispose(() => {
     reset()
+    window.removeEventListener('pagehide', leaving)
+    window.removeEventListener('pageshow', restore)
     document.removeEventListener('visibilitychange', wake)
     window.removeEventListener('focus', wake)
     window.removeEventListener('online', wake)

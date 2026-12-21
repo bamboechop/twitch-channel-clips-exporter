@@ -1,8 +1,8 @@
 <template>
   <section>
     <p>
-      Channel Clips Exporter is an independent tool for Twitch broadcasters. It is not operated or
-      endorsed by Twitch. You choose which clips from your channel to save.
+      Channel Clips Exporter is an independent tool for Twitch broadcasters. Twitch does not operate
+      or endorse it. You choose which clips from your channel to save.
     </p>
     <h3>What Twitch shares</h3>
     <p>
@@ -38,7 +38,7 @@
       Only page size, sort order and export format are saved as preferences in localStorage until
       you clear this site’s data in browser settings. One sign-in uses sessionStorage for a random
       state, a PKCE verifier and a timestamp. These protect the redirect, expire after ten minutes
-      and are removed when the app handles the response.
+      and are removed when the app handles the response or you start over here.
     </p>
     <p>
       Tokens, account data, the library, selection, activity, queue, links, folder handles and file
