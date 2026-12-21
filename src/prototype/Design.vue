@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Compare clip previews at /?variant=A|B|C&step=preview. Only sample data is used.
+// Filmstrip clip preview at /?variant=C&step=preview. Only sample data is used.
 import { ref, computed, watch } from 'vue'
 import {
   ArrowRight,

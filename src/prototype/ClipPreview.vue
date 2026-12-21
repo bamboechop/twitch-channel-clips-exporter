@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Three ways to review clips in the library at /?variant=A|B|C&step=preview.
+// Browse the current library results at /?variant=C&step=preview.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   CalendarDays,
@@ -19,10 +19,6 @@ import PreviewPlayer from './PreviewPlayer.vue'
 
 const { rows, start, chosen } = defineProps<{ rows: Clip[]; start: number; chosen: Set<number> }>()
 const emit = defineEmits<{ toggle: [number]; close: [] }>()
-const layouts = ['Focus', 'Details', 'Filmstrip']
-const initial = new URLSearchParams(location.search).get('variant')
-const layout = ref(Math.max(0, ['A', 'B', 'C'].indexOf(initial ?? '')))
-const letter = computed(() => 'ABC'[layout.value])
 const index = ref(
   Math.max(
     0,
@@ -44,9 +40,63 @@ const facts = computed(() => [
     value: clip.value.portrait ? 'Landscape + portrait' : 'Landscape only',
   },
 ])
-function cycle(delta: number) {
-  layout.value = (layout.value + delta + layouts.length) % layouts.length
+function onWheel(event: WheelEvent) {
+  const el = event.currentTarget as HTMLElement
+  // Keep zoom gestures and horizontal trackpad scrolling native.
+  if (
+    event.ctrlKey ||
+    event.metaKey ||
+    Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+    el.scrollWidth <= el.clientWidth
+  )
+    return
+  const unit =
+    event.deltaMode === WheelEvent.DOM_DELTA_LINE
+      ? 36
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+        ? el.clientWidth
+        : 1
+  event.preventDefault()
+  el.scrollLeft += event.deltaY * unit
 }
+
+const dragging = ref(false)
+let drag: { id: number; x: number; left: number } | undefined
+let suppressClick = false
+function startDrag(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0) return
+  suppressClick = false
+  const el = event.currentTarget as HTMLElement
+  if (
+    event.pointerType === 'touch' ||
+    el.scrollWidth <= el.clientWidth ||
+    event.clientY >= el.getBoundingClientRect().top + el.clientHeight
+  )
+    return
+  // Capture on the thumbnail so a stationary click still activates its button.
+  const target = (event.target as Element).closest('button') ?? el
+  target.setPointerCapture(event.pointerId)
+  drag = { id: event.pointerId, x: event.clientX, left: el.scrollLeft }
+}
+function moveDrag(event: PointerEvent) {
+  if (drag?.id !== event.pointerId) return
+  const distance = event.clientX - drag.x
+  if (!dragging.value && Math.abs(distance) < 5) return
+  dragging.value = true
+  suppressClick = true
+  const el = event.currentTarget as HTMLElement
+  el.scrollLeft = drag.left - distance
+}
+function endDrag(event: PointerEvent) {
+  if (drag?.id !== event.pointerId) return
+  drag = undefined
+  dragging.value = false
+}
+function chooseClip(event: MouseEvent, i: number) {
+  if (event.detail && suppressClick) return
+  index.value = i
+}
+
 function onKey(e: KeyboardEvent) {
   if (
     e.altKey ||
@@ -58,13 +108,16 @@ function onKey(e: KeyboardEvent) {
     return
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault()
-    cycle(e.key === 'ArrowLeft' ? -1 : 1)
+    index.value = Math.max(
+      0,
+      Math.min(rows.length - 1, index.value + (e.key === 'ArrowLeft' ? -1 : 1)),
+    )
   }
 }
 async function sync() {
   const url = new URL(location.href)
   url.searchParams.set('step', 'preview')
-  url.searchParams.set('variant', letter.value)
+  url.searchParams.set('variant', 'C')
   url.searchParams.set('clip', String(clip.value.id))
   history.replaceState(null, '', url)
   await nextTick()
@@ -77,7 +130,7 @@ onMounted(() => {
   dialog.value?.showModal()
   sync()
 })
-watch([index, layout], sync)
+watch(index, sync)
 </script>
 <template>
   <dialog
@@ -89,8 +142,7 @@ watch([index, layout], sync)
     @click.self="dialog?.close()"
   >
     <div class="preview-stage" @click.self="dialog?.close()">
-      <section class="preview-card" :class="'preview-' + letter">
-        <strong v-if="layout === 0" class="preview-label">Clip preview</strong>
+      <section class="preview-card">
         <button
           class="plain preview-close"
           autofocus
@@ -101,17 +153,13 @@ watch([index, layout], sync)
         </button>
         <PreviewPlayer :key="clip.id" :clip="clip" />
         <div class="preview-info" aria-live="polite">
-          <div v-if="layout === 1" class="preview-kicker">Clip details</div>
           <h2>{{ clip.title }}</h2>
           <dl>
             <div v-for="fact in facts" :key="fact.label" :title="fact.label">
               <dt>
                 <component :is="fact.icon" /><span>{{ fact.label }}</span>
               </dt>
-              <dd>
-                {{ fact.value
-                }}<template v-if="fact.label === 'Views' && layout !== 1"> views</template>
-              </dd>
+              <dd>{{ fact.value }}<template v-if="fact.label === 'Views'"> views</template></dd>
             </div>
           </dl>
         </div>
@@ -127,10 +175,18 @@ watch([index, layout], sync)
           <button class="plain" aria-label="Previous clip" :disabled="!index" @click="index--">
             <ChevronLeft />
           </button>
-          <span v-if="layout !== 2"
-            >{{ index + 1 }} <span>of {{ rows.length }}</span></span
+          <div
+            ref="strip"
+            class="preview-strip"
+            :class="{ dragging }"
+            aria-label="Clips in this view"
+            @wheel="onWheel"
+            @pointerdown="startDrag"
+            @pointermove="moveDrag"
+            @pointerup="endDrag"
+            @pointercancel="endDrag"
+            @lostpointercapture="endDrag"
           >
-          <div v-else ref="strip" class="preview-strip" aria-label="Clips in this view">
             <button
               v-for="(item, i) in rows"
               :key="item.id"
@@ -138,7 +194,7 @@ watch([index, layout], sync)
               :aria-current="i === index"
               :aria-label="i + 1 + ' of ' + rows.length + ' · ' + item.title"
               :title="item.title"
-              @click="index = i"
+              @click="chooseClip($event, i)"
             >
               <Scene :clip="item" />
               <span v-if="chosen.has(item.id)"><Check /></span>
@@ -155,11 +211,5 @@ watch([index, layout], sync)
         </div>
       </section>
     </div>
-    <nav class="prototype-switch" aria-label="Clip preview variants">
-      <span>Prototype</span>
-      <button aria-label="Previous variant" @click="cycle(-1)"><ChevronLeft /></button>
-      <b>{{ letter }} · {{ layouts[layout] }}</b>
-      <button aria-label="Next variant" @click="cycle(1)"><ChevronRight /></button>
-    </nav>
   </dialog>
 </template>
