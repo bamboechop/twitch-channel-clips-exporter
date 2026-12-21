@@ -69,6 +69,32 @@ function handoff(name: string, blob: Blob) {
 export class Destination {
   private used = new Set<string>()
   constructor(readonly folder?: FileSystemDirectoryHandle) {}
+  async check(request = false) {
+    const folder = this.folder as
+      | (FileSystemDirectoryHandle & {
+          queryPermission?(options: { mode: 'readwrite' }): Promise<PermissionState>
+          requestPermission?(options: { mode: 'readwrite' }): Promise<PermissionState>
+          keys?(): AsyncIterableIterator<string>
+        })
+      | undefined
+    if (!folder) return
+    try {
+      const permission = request
+        ? (folder.requestPermission ?? folder.queryPermission)
+        : folder.queryPermission
+      if (permission && (await permission.call(folder, { mode: 'readwrite' })) !== 'granted')
+        throw Error()
+      // Check the handle still resolves without creating a test file.
+      if (folder.keys)
+        for await (const name of folder.keys()) {
+          if (name) break
+        }
+    } catch {
+      throw new DestinationError(
+        'Can’t access this folder. Restore read and write access to the original folder and check again.',
+      )
+    }
+  }
   async save(blob: Blob, receipt: Receipt, signal: AbortSignal, ready: () => Promise<void>) {
     if (!this.folder && pending.size >= 4) await Promise.race(pending)
     await ready()
