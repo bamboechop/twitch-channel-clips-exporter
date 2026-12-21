@@ -2,7 +2,6 @@ import { ref, watch, computed, onUnmounted } from 'vue'
 import { steps } from './fixtures'
 
 // Signed-out and signed-in UI simulations. A direct link holds the state for comparison.
-export const variants = ['Inline', 'Illustrated', 'Steps']
 export const states = {
   connecting: {
     kind: 'Loading',
@@ -14,47 +13,24 @@ export const states = {
     action: 'Cancel',
     target: 'welcome',
     next: 'loading',
-    checks: ['Return from Twitch', 'Confirm channel access', 'Open clip library'],
-    at: 1,
   },
   loading: {
     kind: 'Loading',
-    area: 'Clip library',
     label: 'Loading clips',
-    title: 'Finding your clips',
-    body: 'Reading your channel’s clip history from Twitch.',
-    detail: 'Channels with years of clips can take longer. The list will appear when it’s ready.',
-    action: 'Cancel and sign out',
-    target: 'welcome',
     next: 'library',
-    checks: ['Connect to Twitch', 'Read clip history', 'Build your library'],
-    at: 1,
+    page: 'library',
   },
   preparing: {
     kind: 'Loading',
-    area: 'Review export',
     label: 'Checking formats',
-    title: 'Checking video formats',
-    body: 'Finding the available landscape and portrait videos for your selection.',
-    detail: 'You’ll see the final file count before any videos download.',
-    action: 'Back to library',
-    target: 'library',
     next: 'review',
-    checks: ['Collect selected clips', 'Check available formats', 'Review downloads'],
-    at: 1,
+    page: 'review',
   },
   verifying: {
     kind: 'Loading',
-    area: 'Verify downloads',
     label: 'Verifying files',
-    title: 'Checking your folder',
-    body: 'Comparing local videos with the files received from Twitch.',
-    detail: 'This check runs on your device. No files are uploaded.',
-    action: 'Stop checking',
-    target: 'check',
     next: 'verified',
-    checks: ['Select folder', 'Compare file contents', 'Report missing files'],
-    at: 1,
+    page: 'check',
   },
   empty: {
     kind: 'Empty',
@@ -67,10 +43,9 @@ export const states = {
     target: 'loading',
     secondary: 'Switch account',
     back: 'welcome',
-    checks: ['Channel connected', 'Clip history checked', 'No clips found'],
-    at: 2,
   },
   nomatch: {
+    page: 'library',
     kind: 'Empty',
     area: 'Clip library',
     label: 'No matches',
@@ -79,8 +54,6 @@ export const states = {
     detail: 'Clearing filters keeps your current selection.',
     action: 'Clear filters',
     target: 'library',
-    checks: ['Library loaded', 'Filters applied', 'No matching clips'],
-    at: 2,
   },
   portrait: {
     kind: 'Empty',
@@ -93,8 +66,6 @@ export const states = {
     target: 'review',
     secondary: 'Change selection',
     back: 'library',
-    checks: ['Collect selected clips', 'Check available formats', 'No portrait files'],
-    at: 2,
   },
   declined: {
     kind: 'Error',
@@ -108,8 +79,6 @@ export const states = {
     target: 'connecting',
     secondary: 'Back to start',
     back: 'welcome',
-    checks: ['Open Twitch', 'Allow clip access', 'Open clip library'],
-    at: 1,
   },
   expired: {
     kind: 'Error',
@@ -123,8 +92,6 @@ export const states = {
     target: 'connecting',
     secondary: 'Back to start',
     back: 'welcome',
-    checks: ['Connect to Twitch', 'Renew channel access', 'Reload clip library'],
-    at: 1,
   },
   offline: {
     kind: 'Error',
@@ -137,51 +104,27 @@ export const states = {
     target: 'loading',
     secondary: 'Sign out',
     back: 'welcome',
-    checks: ['Channel connected', 'Fetch clips from Twitch', 'Build your library'],
-    at: 1,
   },
   partial: {
     kind: 'Error',
-    area: 'Clip library',
     label: 'Partial library',
-    title: 'Your clip library is incomplete',
-    body: 'Twitch stopped responding after 8 clips. Retry to include older clips before selecting all.',
-    detail: 'The eight clips already found will stay in your library.',
-    action: 'Retry remaining clips',
-    target: 'loading',
-    checks: ['Channel connected', '8 clips loaded', 'Read older clips'],
-    at: 2,
+    page: 'library',
   },
   folder: {
     kind: 'Error',
-    area: 'Review export',
     label: 'Folder blocked',
-    title: 'Can’t save to this folder',
-    body: 'Your browser blocked access. Choose an empty subfolder, such as Desktop › Clips.',
-    detail: 'You can also use your browser’s download folder. Each video downloads separately.',
-    action: 'Choose another folder',
-    target: 'review',
-    secondary: 'Use browser downloads',
-    back: 'review',
-    checks: ['Review video formats', 'Get folder access', 'Download videos'],
-    at: 1,
+    page: 'review',
   },
   interrupted: {
     kind: 'Error',
-    area: 'Export results',
     label: 'Failed downloads',
-    title: '3 videos failed to download',
-    body: '32 of 35 files are verified. The connection dropped during the export.',
-    detail: 'Retry only these three files. The 32 verified copies will stay untouched.',
-    action: 'Retry 3 files',
-    target: 'retry',
-    secondary: 'View results',
-    back: 'missing',
-    checks: ['35 files requested', '32 files verified', '3 downloads failed'],
-    at: 2,
+    page: 'missing',
   },
 } as const
 export type StateKey = keyof typeof states
+export type IllustratedKey = {
+  [K in StateKey]: (typeof states)[K] extends { title: string } ? K : never
+}[StateKey]
 export function isState(key: string): key is StateKey {
   return Object.hasOwn(states, key)
 }
@@ -189,7 +132,10 @@ export function useStates(screen: { value: number }, navigate: (key: string) => 
   const params = new URLSearchParams(location.search)
   const initial = params.get('step') || ''
   const state = ref<StateKey | ''>(isState(initial) ? initial : '')
-  const variant = ref(Math.max(0, ['A', 'B', 'C'].indexOf(params.get('variant') || 'A')))
+  const illustrated = computed(() => {
+    const key = state.value
+    if (key && !('page' in states[key])) return key as IllustratedKey
+  })
   const current = computed(() => state.value || steps[screen.value] || 'welcome')
   const loading = computed(() => !!state.value && states[state.value].kind === 'Loading')
   let timer: number
@@ -198,6 +144,7 @@ export function useStates(screen: { value: number }, navigate: (key: string) => 
     state.value = isState(key) ? key : ''
     if (!state.value) return navigate(key)
     const s = states[state.value]
+    if ('page' in s) navigate(s.page)
     if (play && 'next' in s) timer = window.setTimeout(() => jump(s.next, true), 1350)
   }
   function finish() {
@@ -206,12 +153,15 @@ export function useStates(screen: { value: number }, navigate: (key: string) => 
     if ('next' in s) jump(s.next)
   }
   onUnmounted(() => clearTimeout(timer))
-  watch([variant, current], ([v, key]) => {
+  watch(current, (key, previous) => {
     const url = new URL(location.href)
-    url.searchParams.set('variant', 'ABC'[v])
     url.searchParams.set('step', key)
     history.replaceState(null, '', url)
+    if (isState(previous)) {
+      const last = states[previous]
+      if ('page' in last && (last.page === key || ('next' in last && last.next === key))) return
+    }
     window.scrollTo(0, 0)
   })
-  return { state, variant, current, loading, jump, finish }
+  return { state, illustrated, current, loading, jump, finish }
 }

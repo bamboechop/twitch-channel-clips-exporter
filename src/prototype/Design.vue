@@ -1,10 +1,13 @@
 <script setup lang="ts">
-// Compare inline, illustrated and step-by-step states at /?variant=A|B|C&step=offline.
+// Selected designs at /?variant=design&step=loading. Only sample data is used.
 import { ref, computed, watch } from 'vue'
 import {
   ArrowRight,
   ArrowUpRight,
   LogOut,
+  LoaderCircle,
+  TriangleAlert,
+  RotateCcw,
   ArrowUpDown,
   CalendarDays,
   Check,
@@ -22,7 +25,7 @@ import GuideView from './GuideView.vue'
 import { createFlow, qty } from './exportDemo'
 import Scene from './Scene.vue'
 import PrototypeSwitcher from './PrototypeSwitcher.vue'
-import StatePreview from './StatePreview.vue'
+import StateIllustrated from './StateIllustrated.vue'
 import { isState, states, useStates } from './states'
 import { clips, steps, type Clip } from './fixtures'
 import './prototype.css'
@@ -51,10 +54,19 @@ const f = createFlow(selection, mode, () => jump('verifying', true))
 const welcome = ref(['welcome', null].includes(new URLSearchParams(location.search).get('step')))
 const screen = computed(() => (welcome.value ? -1 : f.page))
 const noun = computed(() => qty(n.value, 'clip'))
-const { state, variant, current: demoScreen, loading, jump, finish } = useStates(screen, navigate)
+const {
+  state,
+  illustrated,
+  current: demoScreen,
+  loading,
+  jump,
+  finish,
+} = useStates(screen, navigate)
 const signedOut = computed(() =>
-  state.value ? states[state.value].area === 'Sign in' : welcome.value,
+  illustrated.value ? states[illustrated.value].area === 'Sign in' : welcome.value,
 )
+const pendingLibrary = computed(() => state.value === 'loading' || state.value === 'partial')
+const keepLoaded = ref(false)
 const filtered = computed(() =>
   clips
     .filter(
@@ -77,6 +89,14 @@ const filtered = computed(() =>
           : a.id - b.id,
     ),
 )
+const visibleRows = computed(() => {
+  if (!pendingLibrary.value) return filtered.value
+  return state.value === 'partial' || keepLoaded.value ? clips.slice(0, 8) : []
+})
+function retryLibrary() {
+  keepLoaded.value = true
+  jump('loading', true)
+}
 const shown = computed(() => filtered.value.filter((c) => chosen.value.has(c.id)).length)
 
 const filters = ref(false)
@@ -116,6 +136,7 @@ function navigate(key: string) {
   welcome.value = false
   if (key === 'retry') return f.go(2, true)
   const page = steps.indexOf(key)
+  if (page === 3 && f.page === 3) return
   if (page && !f.total) {
     chosen.value = new Set(clips.map((c) => c.id))
     mode.value = 2
@@ -123,7 +144,8 @@ function navigate(key: string) {
   f.go(page)
 }
 function chooseScenario(key: string) {
-  if (state.value === 'nomatch') resetFilters()
+  keepLoaded.value = false
+  if (state.value === 'nomatch' || ['loading', 'partial'].includes(key)) resetFilters()
   if (isState(key)) {
     f.go(0)
     if (key === 'nomatch') {
@@ -150,6 +172,7 @@ function recover(key: string, primary: boolean) {
   jump(key, true)
 }
 function reset() {
+  keepLoaded.value = false
   welcome.value = true
   resetFilters()
   chosen.value = new Set(clips.map((c) => c.id))
@@ -202,26 +225,27 @@ function reset() {
       </div>
     </header>
 
-    <StatePreview
-      v-if="state && state !== 'nomatch'"
-      :scenario="state"
-      :variant="variant"
-      :f="f"
-      @go="recover"
-    />
+    <StateIllustrated v-if="illustrated" :scenario="illustrated" @go="recover" />
     <LandingPage v-else-if="welcome" @connect="jump('connecting', true)" />
-    <main v-else-if="!f.page" class="container">
+    <main v-else-if="!f.page" class="container" :class="{ 'library-pending': pendingLibrary }">
       <div class="pageTitle library-title">
         <h1>
-          Clip library <span>{{ clips.length }}</span>
+          Clip library <span v-if="pendingLibrary" class="ghost" aria-hidden="true"></span
+          ><span v-else>{{ clips.length }}</span>
         </h1>
-        <button class="plain" :class="{ highlight: only }" @click="only = !only">
-          <Layers />{{ only ? 'Show all clips' : 'Selected only' }} <b>{{ n }}</b>
+        <button
+          :disabled="pendingLibrary"
+          class="plain"
+          :class="{ highlight: only }"
+          @click="only = !only"
+        >
+          <Layers />{{ only ? 'Show all clips' : 'Selected only' }}
+          <b v-if="pendingLibrary" class="ghost" aria-hidden="true"></b><b v-else>{{ n }}</b>
         </button>
       </div>
       <LibraryTable>
         <template #controls>
-          <div class="toolbar">
+          <div class="toolbar" :inert="pendingLibrary">
             <label class="find"
               ><Search /><input
                 v-model="query"
@@ -262,7 +286,27 @@ function reset() {
           </div>
         </template>
         <template #bulk>
-          <div v-if="filtered.length" class="bulk">
+          <div v-if="state === 'loading'" class="bulk loading-clips">
+            <span role="status"
+              ><LoaderCircle class="spin" />{{
+                keepLoaded ? 'Finding older clips…' : 'Finding your clips…'
+              }}</span
+            >
+            <button class="plain" @click="jump('welcome')">Cancel and sign out</button>
+          </div>
+          <div v-else-if="state === 'partial'" class="bulk incomplete-clips">
+            <span role="alert"
+              ><TriangleAlert /><span
+                >Only 8 clips loaded.<span class="extra-context">
+                  Twitch stopped responding.</span
+                ></span
+              ></span
+            >
+            <button class="plain" aria-label="Retry remaining clips" @click="retryLibrary">
+              <RotateCcw /><span>Retry<span class="extra-context"> remaining clips</span></span>
+            </button>
+          </div>
+          <div v-else-if="filtered.length" class="bulk">
             <label
               ><input
                 type="checkbox"
@@ -286,26 +330,21 @@ function reset() {
           </div>
         </template>
         <template #table>
-          <StatePreview
-            v-if="!filtered.length"
-            scenario="nomatch"
-            :variant="variant"
-            :f="f"
-            @go="resetFilters"
-          />
+          <StateIllustrated v-if="!filtered.length" scenario="nomatch" @go="resetFilters" />
           <div v-else class="gridrow labels">
             <span></span><span>Clip</span><span>Game</span><span>Views</span><span>Created</span>
           </div>
           <div
-            v-for="c in filtered"
+            v-for="c in visibleRows"
+            :inert="pendingLibrary"
             :key="c.id"
             class="gridrow item"
-            :class="{ selected: chosen.has(c.id) }"
+            :class="{ selected: !pendingLibrary && chosen.has(c.id) }"
           >
             <input
               type="checkbox"
               :aria-label="'Select ' + c.title"
-              :checked="chosen.has(c.id)"
+              :checked="!pendingLibrary && chosen.has(c.id)"
               @change="toggle(c.id)"
             />
             <button class="clip plain" @click="open(c)">
@@ -318,12 +357,34 @@ function reset() {
             ><span>{{ c.views.toLocaleString('en-US') }}</span
             ><span>{{ c.day }}</span>
           </div>
+          <template v-if="state === 'loading'">
+            <div
+              v-for="i in 14"
+              :key="'row-' + i"
+              class="gridrow item placeholder-row"
+              aria-hidden="true"
+            >
+              <i class="ghost ghost-check" />
+              <div class="clip">
+                <i class="scene ghost" />
+                <div class="caption">
+                  <i class="ghost" :style="{ width: [48, 64, 39, 72, 56][i % 5] + '%' }" />
+                  <i class="ghost" :style="{ width: [24, 31, 20][i % 3] + '%' }" />
+                </div>
+              </div>
+              <i class="ghost" style="width: 58%" />
+              <i class="ghost" style="width: 48%" />
+              <i class="ghost" style="width: 74%" />
+            </div>
+          </template>
         </template>
 
         <template #selection>
-          <div class="summary">
+          <div class="summary" :inert="pendingLibrary">
             <div class="summarytop">
-              <strong>Your export</strong><span>{{ noun }}</span>
+              <strong>Your export</strong
+              ><span v-if="pendingLibrary" class="ghost" aria-hidden="true"></span
+              ><span v-else>{{ noun }}</span>
             </div>
             <p v-if="n > shown" class="hint">{{ n - shown }} outside current filters</p>
             <div class="seg" aria-label="Export format">
@@ -339,22 +400,25 @@ function reset() {
             </div>
             <div class="numbers">
               <div v-if="mode !== 1">
-                Landscape <b>{{ f.wide }}</b>
+                Landscape <i v-if="pendingLibrary" class="ghost" /><b v-else>{{ f.wide }}</b>
               </div>
               <div v-if="mode !== 0">
-                Portrait <b>{{ f.tall }}</b>
+                Portrait <i v-if="pendingLibrary" class="ghost" /><b v-else>{{ f.tall }}</b>
               </div>
               <div>
-                Total videos <strong>{{ f.total }}</strong>
+                Total videos <i v-if="pendingLibrary" class="ghost" /><strong v-else>{{
+                  f.total
+                }}</strong>
               </div>
             </div>
-            <p v-if="f.absent" class="hint">
+            <p v-if="pendingLibrary && f.absent" class="hint"><i class="ghost" /></p>
+            <p v-else-if="f.absent" class="hint">
               {{ qty(f.absent, 'clip') }} {{ f.absent === 1 ? 'has' : 'have' }} no portrait version.
             </p>
             <p v-if="!n" class="hint">Select clips to review your export.</p>
             <button
               class="primary"
-              :disabled="!n"
+              :disabled="pendingLibrary || !n"
               @click="jump(f.total ? 'preparing' : 'portrait', !!f.total)"
             >
               Review export <ArrowRight />
@@ -363,8 +427,12 @@ function reset() {
         </template>
       </LibraryTable>
     </main>
-    <div v-else class="export-view" :class="{ issue: f.page === 4, success: f.page === 5 }">
-      <GuideView :f="f" />
+    <div
+      v-else
+      class="export-view"
+      :class="{ issue: f.page === 4 || state === 'folder', success: f.page === 5 }"
+    >
+      <GuideView :f="f" :scenario="state" @go="recover" />
     </div>
     <dialog ref="modal">
       <div class="line">
@@ -401,11 +469,9 @@ function reset() {
     </dialog>
     <PrototypeSwitcher
       :stage="demoScreen"
-      :variant="variant"
       :loading="loading"
       @scene="chooseScenario"
       @reset="jump('welcome')"
-      @layout="variant = $event"
       @finish="finish"
     />
   </div>

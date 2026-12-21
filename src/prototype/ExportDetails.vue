@@ -3,7 +3,12 @@ import { computed, ref, watch } from 'vue'
 import { ChevronDown, ListFilter, Search } from '@lucide/vue'
 import type { Flow } from './exportDemo'
 import ClipList from './ClipList.vue'
-const { f, withHeading } = defineProps<{ f: Flow; withHeading?: boolean }>()
+import StateIllustrated from './StateIllustrated.vue'
+const { f, withHeading, pending } = defineProps<{
+  f: Flow
+  withHeading?: boolean
+  pending?: boolean
+}>()
 const search = ref('')
 const filter = ref('all')
 function clearFilters() {
@@ -44,17 +49,17 @@ const rows = computed(() =>
           placeholder="Find a clip in this export"
           aria-label="Find a clip"
       /></label>
-      <label class="select"
-        ><ListFilter /><select aria-label="Filter by status" v-model="filter">
+      <label class="select" :inert="pending"
+        ><ListFilter /><select aria-label="Filter by status" v-model="filter" :disabled="pending">
           <option value="all">All statuses</option>
-          <option v-for="s in states" :key="s">{{ s }}</option>
+          <option v-for="s in pending ? [] : states" :key="s">{{ s }}</option>
           <option v-if="!states.has(filter) && filter !== 'all'">{{ filter }}</option></select
         ><ChevronDown
       /></label>
     </div>
-    <ClipList :f="f" :rows="rows" />
-    <div v-if="!rows.length" class="empty">
-      No matching clips. <button @click="clearFilters">Clear filters</button>
+    <ClipList v-if="rows.length" :f="f" :rows="rows" :pending="pending" />
+    <div v-else class="sheet">
+      <StateIllustrated scenario="nomatch" @go="clearFilters" />
     </div>
   </div>
 </template>

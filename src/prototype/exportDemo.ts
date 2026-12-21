@@ -91,7 +91,7 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: ()
         'Retry only the missing files. Verified copies will stay untouched.',
         folder.value
           ? 'All files in Clips match the downloaded videos.'
-          : 'All files match. If you changed your download folder, you can switch it back now.',
+          : 'All files match. You can restore your download settings now.',
       ][page.value],
   )
   const order = computed(() => new Map(batch.value.map((file, i) => [file.key, i])))
