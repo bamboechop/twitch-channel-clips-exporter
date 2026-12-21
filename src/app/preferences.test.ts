@@ -1,5 +1,5 @@
 import { expect, afterEach, it, vi } from 'vitest'
-import { preferences, savePreferences } from './preferences'
+import { preferences, savePreferences, sortOrder } from './preferences'
 afterEach(() => vi.unstubAllGlobals())
 it('writes only versioned preferences and restores them', () => {
   const m = new Map()
@@ -7,9 +7,18 @@ it('writes only versioned preferences and restores them', () => {
     getItem: (k: string) => m.get(k),
     setItem: (k: string, v: string) => m.set(k, v),
   })
-  savePreferences({ pageSize: 50, sort: 'oldest', format: 'portrait' })
-  expect(preferences()).toEqual({ pageSize: 50, sort: 'oldest', format: 'portrait' })
+  savePreferences({ pageSize: 50, sort: 'creator:1', format: 'portrait' })
+  expect(preferences()).toEqual({ pageSize: 50, sort: 'creator:1', format: 'portrait' })
+  expect(sortOrder(preferences().sort)).toEqual({ id: 'creator', desc: true })
   expect([...m.keys()]).toEqual(['channel-clips.preferences.v1'])
+})
+it('retains the original Phase 1 newest and oldest settings', () => {
+  vi.stubGlobal('localStorage', {
+    getItem: () => '{"pageSize":100,"sort":"oldest","format":"landscape"}',
+  })
+  expect(preferences()).toEqual({ pageSize: 100, sort: 'oldest', format: 'landscape' })
+  expect(sortOrder(preferences().sort)).toEqual({ id: 'date', desc: false })
+  expect(sortOrder('newest')).toEqual({ id: 'date', desc: true })
 })
 it.each(['{', 'null', '{"pageSize":13,"sort":false,"format":"zip"}'])(
   'recovers from invalid preferences',

@@ -5,7 +5,7 @@ import LandingPage from './ui/LandingPage.vue'
 import IllustratedState from './ui/IllustratedState.vue'
 import LibraryView from './library/LibraryView.vue'
 import ReviewView from './export/ReviewView.vue'
-const { screen, connect, cancelSignIn, reset, error, expiring } = provideApp()
+const { screen, connect, cancelSignIn, reset, error, connection, expiring } = provideApp()
 </script>
 <template>
   <div class="app" :class="{ 'signed-out': screen === 'welcome' }">
@@ -13,6 +13,7 @@ const { screen, connect, cancelSignIn, reset, error, expiring } = provideApp()
     <p v-if="expiring" role="alert">
       Your session ends within five minutes. Finish verifying your file before signing in again.
     </p>
+    <p v-if="connection" role="status">{{ connection }}</p>
     <LandingPage v-if="screen === 'welcome'" @connect="connect" /><IllustratedState
       v-else-if="screen === 'connecting'"
       kind="Loading"
@@ -26,6 +27,9 @@ const { screen, connect, cancelSignIn, reset, error, expiring } = provideApp()
       :body="error"
       ><button class="primary" @click="connect">Sign in with Twitch</button>
       <button class="plain" @click="reset">Back to start</button></IllustratedState
-    ><LibraryView v-else-if="screen === 'library'" /><ReviewView v-else />
+    ><template v-else>
+      <LibraryView v-show="screen === 'library'" />
+      <ReviewView v-if="screen === 'review'" />
+    </template>
   </div>
 </template>

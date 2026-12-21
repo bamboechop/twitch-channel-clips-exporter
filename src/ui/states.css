@@ -74,6 +74,20 @@
   font-size: 13px;
   text-wrap: balance;
 }
+.library-state .illustrated-hint {
+  color: var(--faint);
+}
+@media (max-width: 740px) {
+  .library-state .state-illustrated {
+    padding-top: 22px;
+  }
+  .app .library-state .signal {
+    width: min(100%, 235px);
+  }
+  .library-state .state-message p {
+    font-size: 15px;
+  }
+}
 .state-loading .wait-dot {
   animation: bounce 1.1s ease-in-out infinite;
 }

@@ -1,8 +1,19 @@
 <script setup lang="ts">
-defineProps<{ kind: 'Loading' | 'Error' | 'Empty'; title: string; body: string }>()
+defineProps<{
+  kind: 'Loading' | 'Error' | 'Empty'
+  title: string
+  body: string
+  library?: boolean
+  embedded?: boolean
+  detail?: string
+}>()
 </script>
 <template>
-  <main class="state-preview" :class="'state-' + kind.toLowerCase()">
+  <component
+    :is="embedded ? 'section' : 'main'"
+    class="state-preview"
+    :class="['state-' + kind.toLowerCase(), { 'library-state': library || embedded }]"
+  >
     <div class="state-illustrated">
       <svg class="signal" viewBox="0 0 220 124" shape-rendering="crispEdges" aria-hidden="true">
         <g fill="#40345f">
@@ -56,12 +67,13 @@ defineProps<{ kind: 'Loading' | 'Error' | 'Empty'; title: string; body: string }
           />
         </g>
       </svg>
-      <h1>Channel Clips Exporter</h1>
-      <div class="state-message" role="status">
+      <h1 v-if="!embedded">{{ library ? 'Clip library' : 'Channel Clips Exporter' }}</h1>
+      <div class="state-message" :role="kind === 'Error' ? 'alert' : 'status'">
         <h2>{{ title }}</h2>
         <p>{{ body }}</p>
       </div>
       <div class="state-actions"><slot /></div>
+      <p v-if="detail" class="illustrated-hint">{{ detail }}</p>
     </div>
-  </main>
+  </component>
 </template>

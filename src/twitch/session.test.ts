@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TwitchSession } from './session'
 import { scope } from './oauth'
-import { firstClip, type Clip } from '../library/clips'
+import type { Clip } from '../library/clips'
+import { clipPage } from './inventory'
 import { ExportReview } from '../export/review'
 
 describe('Twitch session', () => {
@@ -59,7 +60,12 @@ describe('Twitch session', () => {
         reads++
         return Response.json({
           data: [
-            { id: 'one', broadcaster_id: foreign ? 'foreign' : 'owner', creator_name: 'viewer' },
+            {
+              id: 'one',
+              broadcaster_id: foreign ? 'foreign' : 'owner',
+              creator_name: 'viewer',
+              created_at: '2025-01-01T00:00:00Z',
+            },
           ],
         })
       }),
@@ -71,6 +77,14 @@ describe('Twitch session', () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
+  const firstClip = async (session: TwitchSession) =>
+    (
+      await clipPage(
+        session,
+        { from: Date.parse('2025-01-01'), to: Date.parse('2026-01-01') },
+        session.signal,
+      )
+    ).data[0]
   const login = () => s.login({ grant_type: 'authorization_code' })
   it('validates at login and accepts a viewer-created clip on the owner channel', async () => {
     await login()
@@ -136,11 +150,53 @@ describe('Twitch session', () => {
   })
   it('rejects foreign inventory and selection', async () => {
     await login()
+    await expect(
+      s.getPage('clips', new URLSearchParams({ broadcaster_id: 'foreign' })),
+    ).rejects.toThrow('your own channel')
+    expect(reads).toBe(0)
     foreign = true
     await expect(firstClip(s)).rejects.toThrow('outside')
     await expect(
       new ExportReview(s, { broadcaster_id: 'foreign' } as Clip).check(),
     ).rejects.toThrow('your channel')
+  })
+  it('uses the reset header and cancels rate-limit waits', async () => {
+    await login()
+    const reset = Math.floor(Date.now() / 1000) + 2
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(null, { status: 429, headers: { 'Ratelimit-Reset': String(reset) } }),
+    )
+    const pending = firstClip(s)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(reads).toBe(0)
+    await vi.advanceTimersByTimeAsync(100)
+    expect((await pending).id).toBe('one')
+
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 429 }))
+    const controller = new AbortController()
+    const canceled = clipPage(s, { from: 0, to: Date.now() }, controller.signal)
+    const rejected = expect(canceled).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(0)
+    controller.abort()
+    await rejected
+    expect(reads).toBe(1)
+  })
+  it('rejects an inventory response after sign-out or session expiry', async () => {
+    expires = 1_000_000
+    for (const reason of ['sign-out', 'expiry']) {
+      s = new TwitchSession(client)
+      await login()
+      let respond!: (r: Response) => void
+      vi.mocked(fetch).mockReturnValueOnce(new Promise((resolve) => (respond = resolve)))
+      const request = firstClip(s)
+      const rejected = expect(request).rejects.toThrow()
+      await vi.advanceTimersByTimeAsync(0)
+      if (reason === 'expiry') vi.advanceTimersByTime(24 * 3600000)
+      else s.close()
+      respond(Response.json({ data: [{ id: 'late', broadcaster_id: 'owner' }] }))
+      await rejected
+      expect(s.account).toBeUndefined()
+    }
   })
   it('separates unavailable formats from an omitted clip', async () => {
     await login()

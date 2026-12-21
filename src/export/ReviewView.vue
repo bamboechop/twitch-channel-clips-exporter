@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { useApp } from '../app/context'
+const { review, back } = useApp()
 const {
   clip,
-  prefs,
+  format,
   available,
   orientation,
   receipt,
   verification,
   busy,
   error,
-  back,
   check,
   send,
   checkFile,
-} = useApp()
+  choose,
+} = review
 function picked(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -57,12 +58,13 @@ function picked(event: Event) {
           <template v-else-if="available"
             ><label
               v-for="f in (['landscape', 'portrait'] as const).filter(
-                (f) => prefs.format === 'both' || prefs.format === f,
+                (f) => format === 'both' || format === f,
               )"
               :key="f"
               class="format"
               ><input
-                v-model="orientation"
+                :checked="orientation === f"
+                @change="choose(f)"
                 type="radio"
                 :value="f"
                 :disabled="!available.includes(f)"
