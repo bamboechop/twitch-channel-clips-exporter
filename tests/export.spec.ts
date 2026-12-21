@@ -1,54 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { createHash } from 'node:crypto'
+import { mockAuth } from './support/auth'
 const media = await readFile(new URL('./media/sample.mp4', import.meta.url))
 async function mockTwitch(page: Page, outcome = 'success') {
-  let client = '',
-    challenge = ''
-  if (outcome === 'expired')
-    await page.addInitScript(() => {
-      if (location.pathname !== '/auth/callback') return
-      const key = 'channel-clips.pkce'
-      const p = JSON.parse(sessionStorage.getItem(key)!)
-      p.time -= 700000
-      sessionStorage.setItem(key, JSON.stringify(p))
-    })
-  await page.route('https://id.twitch.tv/oauth2/authorize?**', async (route) => {
-    const params = new URL(route.request().url()).searchParams
-    challenge = params.get('code_challenge')!
-    client = params.get('client_id')!
-    expect(params.get('scope')).toBe('channel:manage:clips')
-    expect(params.get('code_challenge_method')).toBe('S256')
-    const state = outcome === 'invalid' ? 'wrong' : params.get('state')
-    await route.fulfill({
-      status: 302,
-      headers: {
-        location:
-          params.get('redirect_uri') +
-          '?state=' +
-          state +
-          (outcome === 'declined' ? '&error=access_denied' : '&code=sample'),
-      },
-    })
-  })
-  await page.route('https://id.twitch.tv/oauth2/token', (r) => {
-    const params = new URLSearchParams(r.request().postData()!)
-    expect(
-      createHash('sha256').update(params.get('code_verifier')!).digest('base64url') === challenge,
-    ).toBe(true)
-    return r.fulfill({
-      json: { access_token: 'sample', refresh_token: 'sample', expires_in: 3600 },
-    })
-  })
-  await page.route('https://id.twitch.tv/oauth2/validate', (r) =>
-    r.fulfill({
-      json: {
-        client_id: client,
-        user_id: 'owner',
-        login: 'Streamer',
-        scopes: ['channel:manage:clips'],
-      },
-    }),
+  await mockAuth(page, outcome)
+  await page.route('https://api.twitch.tv/helix/users?**', (r) =>
+    r.fulfill({ json: { data: [{ id: 'owner', created_at: '2024-01-01T00:00:00Z' }] } }),
   )
   await page.route('https://api.twitch.tv/helix/clips?**', (r) =>
     r.fulfill({
@@ -135,7 +92,7 @@ test('keeps preferences across reload and starts the next session empty', async 
   await page.setViewportSize({ width: 390, height: 844 })
   await authorize(page)
   await page.getByLabel('Select clip').check()
-  await page.getByRole('radio', { name: 'Portrait', exact: true }).check()
+  await page.getByRole('button', { name: 'Portrait', exact: true }).click()
   await page.getByRole('button', { name: 'Review export' }).click()
   await expect(page.getByLabel('Portrait · Unavailable')).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Download MP4' })).toBeDisabled()
@@ -144,7 +101,10 @@ test('keeps preferences across reload and starts the next session empty', async 
   await page.reload()
   await expect(page.getByRole('button', { name: 'Sign in with Twitch' })).toBeVisible()
   await authorize(page)
-  await expect(page.getByRole('radio', { name: 'Portrait', exact: true })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Portrait', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await expect(page.getByLabel('Select clip')).not.toBeChecked()
 })
 

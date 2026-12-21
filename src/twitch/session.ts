@@ -1,6 +1,8 @@
 import { oauth, scope, SessionError, ServiceError, tokenPair } from './oauth'
 import { delay } from './delay'
 const hour = 3600000
+type HelixPath = 'clips' | 'clips/downloads' | 'users' | 'games'
+type HelixPage<T> = { data: T[]; pagination?: { cursor?: string } }
 export class TwitchSession {
   readonly #controller = new AbortController()
   readonly signal = this.#controller.signal
@@ -19,8 +21,8 @@ export class TwitchSession {
   get deadline() {
     return this.#deadline
   }
-  close() {
-    this.#controller.abort()
+  close(reason?: SessionError) {
+    this.#controller.abort(reason)
     this.#pair = undefined
     this.#account = undefined
   }
@@ -30,8 +32,9 @@ export class TwitchSession {
       this.fail('Your 24-hour session ended. Sign in again.')
   }
   private fail(message: string): never {
-    this.close()
-    throw new SessionError(message)
+    const error = new SessionError(message)
+    this.close(error)
+    throw error
   }
   async login(grant: Record<string, string>) {
     const pair = await tokenPair(this.client, grant, this.signal)
@@ -84,7 +87,7 @@ export class TwitchSession {
       this.#validated = 0
       await this.validate(pair.access)
     } catch (e) {
-      if (e instanceof SessionError) this.close()
+      if (e instanceof SessionError) this.close(e)
       throw e
     }
   }
@@ -100,11 +103,36 @@ export class TwitchSession {
     }
     this.guard()
   }
-  async get<T>(path: 'clips' | 'clips/downloads', params: URLSearchParams): Promise<T[]> {
+  async get<T>(path: HelixPath, params: URLSearchParams, signal?: AbortSignal): Promise<T[]> {
+    return (await this.getPage<T>(path, params, signal)).data
+  }
+  async getPage<T>(
+    path: HelixPath,
+    params: URLSearchParams,
+    cancel?: AbortSignal,
+  ): Promise<HelixPage<T>> {
+    const signal = cancel ? AbortSignal.any([cancel, this.signal]) : this.signal
+    this.guard()
+    if (
+      (path === 'clips' || path === 'clips/downloads') &&
+      (!this.#account ||
+        params.getAll('broadcaster_id').length !== 1 ||
+        params.get('broadcaster_id') !== this.#account.id ||
+        params.has('id') ||
+        params.has('game_id') ||
+        (path === 'clips/downloads' &&
+          (params.getAll('editor_id').length !== 1 ||
+            params.get('editor_id') !== this.#account.id)))
+    )
+      throw new ServiceError('Choose clips from your own channel.')
+    if (path === 'users' && params.size)
+      throw new ServiceError('Only the signed-in Twitch channel can be loaded.')
+    const url = 'https://api.twitch.tv/helix/' + path + '?' + params
     let replayed = false,
       retries = 0
     for (;;) {
       this.guard()
+      signal.throwIfAborted()
       const now = Date.now()
       const start = Math.max(
         now,
@@ -112,16 +140,27 @@ export class TwitchSession {
         path === 'clips/downloads' ? this.#nextLookup : 0,
       )
       if (path === 'clips/downloads') this.#nextLookup = start + 650
-      if (start > now) await delay(start - now, this.signal)
+      if (start > now) await delay(start - now, signal)
       await this.ready()
+      signal.throwIfAborted()
       const access = this.#pair!.access
-      const res = await fetch('https://api.twitch.tv/helix/' + path + '?' + params, {
-        headers: { Authorization: 'Bearer ' + access, 'Client-Id': this.client },
-        signal: this.signal,
-        credentials: 'omit',
-        cache: 'no-store',
-      })
+      let res: Response
+      try {
+        res = await fetch(url, {
+          headers: { Authorization: 'Bearer ' + access, 'Client-Id': this.client },
+          signal,
+          credentials: 'omit',
+          cache: 'no-store',
+        })
+      } catch (error) {
+        signal.throwIfAborted()
+        if (!(error instanceof TypeError) || retries >= 2)
+          throw new ServiceError('Could not reach Twitch. Check your connection and retry.')
+        await delay(1000 * ++retries, signal)
+        continue
+      }
       this.guard()
+      signal.throwIfAborted()
       const reset = Number(res.headers.get('ratelimit-reset')) * 1000
       if (res.status === 429 || res.headers.get('ratelimit-remaining') === '0') {
         this.#rateReset = reset > Date.now() ? reset + 100 : Date.now() + 60000
@@ -135,20 +174,23 @@ export class TwitchSession {
       if (!res.ok) {
         if (retries < 2 && (res.status === 429 || res.status >= 500)) {
           retries++
-          if (res.status !== 429) await delay(1000 * retries, this.signal)
+          if (res.status !== 429) await delay(1000 * retries, signal)
           continue
         }
         throw new ServiceError(
           res.status === 429
             ? 'Twitch is limiting requests. Wait a minute and retry.'
-            : 'Twitch could not complete this request. Please retry.',
+            : res.status === 403
+              ? 'Twitch refused access. Check your channel permissions or sign in again.'
+              : 'Twitch could not complete this request. Please retry.',
         )
       }
       const body = await res.json()
       this.guard()
-      if (!Array.isArray(body.data))
+      signal.throwIfAborted()
+      if (!Array.isArray(body?.data))
         throw new ServiceError('Unexpected Twitch response. Please retry.')
-      return body.data
+      return body
     }
   }
 }
