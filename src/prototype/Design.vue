@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Compare three directions for help, destinations and recovery at /?variant=A|B|C&step=review.
+// Combined UI prototype at /?variant=final&step=review. All actions use sample data.
 import { ref, computed, watch, nextTick } from 'vue'
 import {
   ArrowRight,
@@ -172,13 +172,7 @@ function chooseScenario(key: string) {
     f.notify(text, tone)
     return
   }
-  if (key === 'destination') {
-    jump('review')
-    f.folder = false
-    f.supportsFolder = true
-    if (f.variant === 2) f.dialog = 'destination'
-    return
-  }
+  if (key === 'destination') key = 'picker'
   if (key === 'picker' || key === 'browser') {
     f.supportsFolder = key === 'picker'
     f.folder = false
@@ -259,7 +253,7 @@ function reset() {
   <div class="proto layout0" :class="{ 'signed-out': signedOut && !state }">
     <header class="top">
       <div class="container">
-        <div class="wordmark"><DemoBrand :variant="f.variant" />Channel Clips Exporter</div>
+        <div class="wordmark"><DemoBrand />Channel Clips Exporter</div>
         <div v-if="signedOut" class="welcome-links">
           <button class="plain" @click="f.dialog = 'help'">How it works</button>
           <a
@@ -487,7 +481,6 @@ function reset() {
     <DemoDialog v-if="f.dialog" :f="f" :signed-out="signedOut" @exit="jump" />
     <DemoNotice :f="f" />
     <PrototypeSwitcher
-      v-model="f.variant"
       v-if="!preview"
       :stage="f.stopped ? 'canceled' : large && demoScreen === 'library' ? 'large' : demoScreen"
       :loading="loading"

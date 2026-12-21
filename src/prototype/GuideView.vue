@@ -67,12 +67,7 @@ const step = computed(() => Math.min(f.page, 3))
           <template v-else>{{ f.summary }}</template>
         </p>
         <FileCounts v-if="f.page === 1" :f="f" :pending="preparing" />
-        <section v-if="f.stopped && f.variant === 1" class="stop-counts">
-          <progress :max="f.batch.length" :value="f.done" />
-          <span>{{ f.done }} {{ f.sent.toLowerCase() }}</span
-          ><span>{{ f.batch.length - f.done }} remaining</span>
-        </section>
-        <div v-else-if="f.page === 2 && (!f.stopped || f.variant === 2)" class="guide-current">
+        <div v-if="f.page === 2" class="guide-current">
           <p v-if="f.stopped" class="next-clip">Continue from</p>
           <Scene :clip="f.active.clip" />
           <strong>{{ f.active.clip.title }}</strong>
