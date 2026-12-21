@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   RotateCcw,
   TriangleAlert,
+  CircleStop,
 } from '@lucide/vue'
 import type { StateKey } from './states'
 import type { Flow } from './exportDemo'
@@ -42,6 +43,7 @@ const step = computed(() => Math.min(f.page, 3))
       </ol>
       <section class="guide-card">
         <ThumbnailFan v-if="f.page === 1" :selection="f.selection" />
+        <div v-else-if="f.stopped" class="guide-icon"><CircleStop /></div>
         <div
           v-else-if="f.page === 2"
           class="progress-ring"
@@ -65,7 +67,13 @@ const step = computed(() => Math.min(f.page, 3))
           <template v-else>{{ f.summary }}</template>
         </p>
         <FileCounts v-if="f.page === 1" :f="f" :pending="preparing" />
-        <div v-if="f.page === 2" class="guide-current">
+        <section v-if="f.stopped && f.variant === 1" class="stop-counts">
+          <progress :max="f.batch.length" :value="f.done" />
+          <span>{{ f.done }} {{ f.sent.toLowerCase() }}</span
+          ><span>{{ f.batch.length - f.done }} remaining</span>
+        </section>
+        <div v-else-if="f.page === 2 && (!f.stopped || f.variant === 2)" class="guide-current">
+          <p v-if="f.stopped" class="next-clip">Continue from</p>
           <Scene :clip="f.active.clip" />
           <strong>{{ f.active.clip.title }}</strong>
           <p>{{ f.active.format }}</p>
@@ -116,9 +124,9 @@ const step = computed(() => Math.min(f.page, 3))
         <ExportActions v-else :f="f" />
       </section>
       <button
-        v-if="f.page !== 2 && f.page !== 5 && !verifying"
+        v-if="(f.page !== 2 || f.stopped) && f.page !== 5 && !verifying"
         class="plain guide-back"
-        @click="emit('go', 'library', false)"
+        @click="f.stopped ? (f.dialog = 'leave') : emit('go', 'library', false)"
       >
         <ArrowLeft />Clip library
       </button>

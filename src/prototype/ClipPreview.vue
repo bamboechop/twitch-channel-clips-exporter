@@ -37,7 +37,7 @@ const facts = computed(() => [
   {
     icon: Layers,
     label: 'Formats',
-    value: clip.value.portrait ? 'Landscape + portrait' : 'Landscape only',
+    value: 'Checked at review',
   },
 ])
 function onWheel(event: WheelEvent) {

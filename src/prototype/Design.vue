@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Collapsible filters for the library prototype at /?variant=B&step=library&sample=large.
+// Compare three directions for help, destinations and recovery at /?variant=A|B|C&step=review.
 import { ref, computed, watch, nextTick } from 'vue'
 import {
   ArrowRight,
@@ -18,6 +18,10 @@ import {
   Smartphone,
   X,
 } from '@lucide/vue'
+import Availability from './Availability.vue'
+import DemoBrand from './DemoBrand.vue'
+import DemoDialog from './DemoDialog.vue'
+import DemoNotice from './DemoNotice.vue'
 import LibraryTable from './VariantA.vue'
 import LandingPage from './LandingPage.vue'
 import GuideView from './GuideView.vue'
@@ -38,6 +42,7 @@ import './landing.css'
 import './states.css'
 import './preview.css'
 import './library.css'
+import './finishing.css'
 document.title = 'Channel Clips Exporter · UI prototype'
 
 const params = new URLSearchParams(location.search)
@@ -45,7 +50,8 @@ const large = ref(params.get('sample') === 'large')
 const clips = computed(() => (large.value ? largeLibrary : trial))
 const mode = ref(2)
 const formats = ['Landscape', 'Portrait', 'Both formats']
-const chosen = ref(new Set(large.value ? [] : trial.map((c) => c.id)))
+const startsInExport = steps.indexOf(params.get('step') ?? '') > 0
+const chosen = ref(new Set(large.value && !startsInExport ? [] : clips.value.map((c) => c.id)))
 const selection = computed(() => clips.value.filter((c) => chosen.value.has(c.id)))
 const n = computed(() => chosen.value.size)
 
@@ -91,9 +97,16 @@ function retryLibrary() {
   keepLoaded.value = true
   jump('loading', true)
 }
-const help = ref<HTMLDialogElement>()
+const noticeIndex = ref(0)
+const notices = [
+  ['Your export folder is ready.', 'success'],
+  ['Keep this tab open during the export.', 'info'],
+  ['Three files are missing. Check the folder before retrying.', 'warning'],
+  ['Couldn’t save the file. Check folder access and try again.', 'error'],
+] as const
 const preview = ref<{ rows: Clip[]; start: number }>()
 function clearSelection() {
+  f.notify('Selection cleared.')
   chosen.value.clear()
   only.value = false
 }
@@ -149,6 +162,36 @@ function navigate(key: string) {
   f.go(page)
 }
 function chooseScenario(key: string) {
+  f.visible = false
+  if (key === 'help') {
+    f.dialog = 'help'
+    return
+  }
+  if (key === 'notices') {
+    const [text, tone] = notices[noticeIndex.value++ % notices.length]
+    f.notify(text, tone)
+    return
+  }
+  if (key === 'destination') {
+    jump('review')
+    f.folder = false
+    f.supportsFolder = true
+    if (f.variant === 2) f.dialog = 'destination'
+    return
+  }
+  if (key === 'picker' || key === 'browser') {
+    f.supportsFolder = key === 'picker'
+    f.folder = false
+    jump('review')
+    return
+  }
+  if (key === 'cancel' || key === 'canceled' || key === 'signout' || key === 'leave') {
+    jump('download')
+    f.done = Math.floor(f.batch.length * 0.4)
+    if (key === 'canceled') f.stopped = true
+    else f.dialog = key === 'leave' ? 'tab' : key
+    return
+  }
   if (key === 'preview') {
     if (!filtered.value.length) resetFilters()
     jump('library')
@@ -186,7 +229,10 @@ function chooseScenario(key: string) {
   }
   jump(key)
 }
+const initial = params.get('step')
 if (state.value) chooseScenario(state.value)
+else if (initial && !steps.includes(initial) && !['welcome', 'preview'].includes(initial))
+  chooseScenario(initial)
 if (params.get('step') === 'preview')
   open(clips.value[Number(params.get('clip'))] ?? clips.value[0])
 function recover(key: string, primary: boolean) {
@@ -198,6 +244,8 @@ function recover(key: string, primary: boolean) {
 function reset() {
   keepLoaded.value = false
   welcome.value = true
+  f.messages = []
+  f.visible = false
   if (large.value) changeInventory(false)
   resetFilters()
   chosen.value = new Set(clips.value.map((c) => c.id))
@@ -211,22 +259,9 @@ function reset() {
   <div class="proto layout0" :class="{ 'signed-out': signedOut && !state }">
     <header class="top">
       <div class="container">
-        <div class="wordmark">
-          <svg width="35" height="35" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-            <rect width="36" height="36" rx="10" fill="#8c55fa" />
-            <path d="M8 11a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4H8z" fill="#fff" />
-            <path d="M14 9l-3 6m11-6-3 6" stroke="#8c55fa" stroke-width="2.6" />
-            <path
-              d="M9 18v7a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-7m-9 0v9m-4-4 4 4 4-4"
-              stroke="white"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            /></svg
-          >Channel Clips Exporter
-        </div>
+        <div class="wordmark"><DemoBrand :variant="f.variant" />Channel Clips Exporter</div>
         <div v-if="signedOut" class="welcome-links">
-          <button class="plain" @click="help?.showModal()">How it works</button>
+          <button class="plain" @click="f.dialog = 'help'">How it works</button>
           <a
             href="https://github.com/bamboechop/twitch-channel-clips-exporter"
             target="_blank"
@@ -235,13 +270,13 @@ function reset() {
           /></a>
         </div>
         <div v-else class="account">
-          <button class="plain" @click="help?.showModal()">How it works</button><i></i
+          <button class="plain" @click="f.dialog = 'help'">How it works</button><i></i
           ><b class="avatar">B</b><strong>bamboechop</strong>
           <button
             class="plain sign-out"
             aria-label="Sign out"
             title="Sign out"
-            @click="jump('welcome')"
+            @click="f.dialog = 'signout'"
           >
             <LogOut />
           </button>
@@ -423,24 +458,7 @@ function reset() {
                 <Check v-if="mode === i" />
               </button>
             </div>
-            <div class="numbers">
-              <div v-if="mode !== 1">
-                Landscape <i v-if="pendingLibrary" class="ghost" /><b v-else>{{ f.wide }}</b>
-              </div>
-              <div v-if="mode !== 0">
-                Portrait <i v-if="pendingLibrary" class="ghost" /><b v-else>{{ f.tall }}</b>
-              </div>
-              <div>
-                Total videos <i v-if="pendingLibrary" class="ghost" /><strong v-else>{{
-                  f.total
-                }}</strong>
-              </div>
-            </div>
-            <p v-if="pendingLibrary && f.absent" class="hint"><i class="ghost" /></p>
-            <p v-else-if="f.absent" class="hint">
-              {{ qty(f.absent, 'clip') }} {{ f.absent === 1 ? 'has' : 'have' }} no portrait version.
-            </p>
-            <p v-if="!n" class="hint">Select clips to review your export.</p>
+            <Availability :f="f" :pending="pendingLibrary" />
             <button
               class="primary"
               :disabled="pendingLibrary || !n"
@@ -455,7 +473,7 @@ function reset() {
     <div
       v-else
       class="export-view"
-      :class="{ issue: f.page === 4 || state === 'folder', success: f.page === 5 }"
+      :class="{ issue: f.page === 4 || f.stopped || state === 'folder', success: f.page === 5 }"
     >
       <GuideView :f="f" :scenario="state" @go="recover" />
     </div>
@@ -466,27 +484,12 @@ function reset() {
       @toggle="toggle"
       @close="closePreview"
     />
-    <dialog ref="help">
-      <div class="line">
-        <strong>How it works</strong
-        ><button class="plain" @click="help?.close()" aria-label="Close"><X /></button>
-      </div>
-      <p>
-        Sign in as the channel owner. Select clips from your own channel, choose landscape, portrait
-        or both, and review the available videos.
-      </p>
-      <p>
-        Save each video as a separate file. After the downloads finish, check the folder locally and
-        retry any missing files.
-      </p>
-      <p>
-        This prototype simulates Twitch sign-in and downloads with sample clips. It never connects
-        to your account or reads your folders.
-      </p>
-    </dialog>
+    <DemoDialog v-if="f.dialog" :f="f" :signed-out="signedOut" @exit="jump" />
+    <DemoNotice :f="f" />
     <PrototypeSwitcher
+      v-model="f.variant"
       v-if="!preview"
-      :stage="large && demoScreen === 'library' ? 'large' : demoScreen"
+      :stage="f.stopped ? 'canceled' : large && demoScreen === 'library' ? 'large' : demoScreen"
       :loading="loading"
       @scene="chooseScenario"
       @reset="jump('welcome')"

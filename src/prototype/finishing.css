@@ -1,0 +1,543 @@
+.demo-mark,
+.demo-mark svg {
+  display: block;
+  width: 35px;
+  height: 35px;
+}
+.compare-variants,
+.compare-in-modal,
+.demo-modal header,
+.demo-modal footer,
+.walk-guide footer div,
+.activity-row,
+.demo-notice,
+.stop-counts,
+.next-files h3,
+.folder-ready,
+.dest-choice,
+.demo-modal .save-methods button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.compare-variants {
+  gap: 0;
+}
+.compare-variants b {
+  min-width: 84px;
+  text-align: center;
+  font-size: 13px;
+}
+.proto .compare-variants button {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+.proto .compare-variants button:hover {
+  background: #9984ff30;
+}
+.proto .availability {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  color: var(--faint);
+  font-size: 13px;
+}
+.availability strong {
+  display: block;
+  color: white;
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+.availability .plain,
+.destination .plain {
+  color: var(--accent);
+  font-size: 13px;
+}
+.availability .file-counts {
+  gap: 6px;
+}
+.availability .ghost {
+  display: block;
+  height: 38px;
+}
+.dest-0 strong .plain {
+  margin-left: auto;
+}
+.dest-0 strong {
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.guide-card .dest-1 {
+  background: linear-gradient(125deg, #241e33, #191820);
+  border-color: #43365a;
+  gap: 14px;
+}
+.dest-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  counter-reset: guide;
+  list-style: none;
+  color: #c8c4d2;
+  font-size: 13px;
+}
+.dest-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.dest-steps li:before {
+  content: counter(guide);
+  counter-increment: guide;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  color: #d4beff;
+  background: #403056;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 12px;
+}
+.folder-ready {
+  color: var(--green);
+}
+.dest-choice button {
+  flex: 1;
+  padding: 0 6px;
+}
+.proto :is(.dest-choice, .save-methods) button[aria-pressed='true'] {
+  background: #35244d;
+  border-color: #976cf1;
+  color: #e3cfff;
+}
+.proto .destination-link {
+  width: 100%;
+  text-align: left;
+  color: white;
+  justify-content: start;
+  font-size: 15px;
+}
+.destination-link svg:first-child {
+  color: var(--accent);
+  width: 22px;
+  height: 22px;
+}
+.destination-link svg:last-child {
+  margin-left: auto;
+}
+.destination-link small,
+.save-methods small,
+.sample-file small {
+  display: block;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+.dest-2 .plain:last-child {
+  min-height: 24px;
+}
+.proto .status.Canceled {
+  color: var(--amber);
+}
+.stop-counts {
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--faint);
+  margin: 18px auto;
+}
+.stop-counts progress {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.guide-current .next-clip {
+  margin: 0 auto 10px;
+  font-size: 13px;
+}
+.proto:has(.demo-modal[open]) .prototype-switch {
+  visibility: hidden;
+}
+.proto dialog.demo-modal {
+  padding: 0;
+  width: min(94vw, 490px);
+  background: #19191f;
+  border: 1px solid #393742;
+  border-radius: 18px;
+  box-shadow: 0 32px 90px #0008;
+  max-height: 92dvh;
+  overflow: auto;
+}
+html:has(.demo-modal[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.demo-modal .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+  padding: 25px;
+  min-height: 100%;
+}
+.demo-modal header,
+.demo-modal footer {
+  justify-content: space-between;
+}
+.demo-modal header {
+  gap: 16px;
+}
+.demo-modal h2 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  line-height: 1.2;
+}
+.demo-modal h3 {
+  font-size: 15px;
+}
+.demo-modal p,
+.destination p {
+  color: #bcbac9;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.demo-modal header .plain {
+  width: 30px;
+  flex-shrink: 0;
+}
+.demo-modal .compare-in-modal {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin: 0 0 -7px;
+  justify-content: center;
+  color: #cdb5ff;
+}
+.compare-in-modal > span,
+.walk-guide small {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 700;
+  color: var(--faint);
+}
+.proto dialog.modal-2 {
+  margin: 0 0 0 auto;
+  max-height: 100dvh;
+  height: 100dvh;
+  border-radius: 0;
+  width: min(100%, 430px);
+  max-width: 100vw;
+}
+.modal-2 .modal-body {
+  padding: 27px;
+}
+.modal-2 .compare-in-modal {
+  margin-top: auto;
+}
+.quick-guide {
+  display: grid;
+  gap: 18px;
+}
+.quick-guide article {
+  display: flex;
+  gap: 14px;
+}
+.quick-guide i,
+.choice-symbol {
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--accent);
+  background: #322547;
+}
+.quick-guide p,
+.topic-guide p {
+  font-size: 13px;
+  margin-top: 3px;
+}
+.demo-modal .demo-only {
+  font-size: 12px;
+  color: #aaa6bb;
+}
+.walk-guide {
+  text-align: center;
+}
+.walk-art {
+  position: relative;
+  margin-bottom: 34px;
+}
+.walk-art .scene {
+  background-position: center 62%;
+  aspect-ratio: 3/1;
+  border-radius: 12px;
+}
+.walk-art .scene small {
+  display: none;
+}
+.walk-art > span:last-child,
+.choice-symbol {
+  display: grid;
+  place-items: center;
+  margin: auto;
+  background: #412e63;
+  border: 5px solid var(--panel);
+  color: #e4d1ff;
+  border-radius: 50%;
+  width: 58px;
+  height: 58px;
+}
+.walk-art > span:last-child {
+  position: absolute;
+  inset: auto 0 -27px;
+}
+.proto .walk-art svg,
+.proto .choice-symbol svg {
+  width: 24px;
+  height: 24px;
+}
+.walk-guide small {
+  color: var(--accent);
+  font-size: 11px;
+}
+.walk-guide h3 {
+  font-size: 22px;
+  letter-spacing: -0.4px;
+  margin: 5px 0;
+}
+.walk-guide p {
+  min-height: 5em;
+}
+.walk-guide footer {
+  margin-top: 22px;
+}
+.walk-guide footer div {
+  gap: 6px;
+}
+.walk-guide footer div button {
+  min-height: 9px;
+  width: 9px;
+  padding: 0;
+  background: #484452;
+  border-radius: 10px;
+}
+.walk-guide footer div button[aria-pressed='true'] {
+  background: #b58aff;
+  width: 22px;
+}
+.topic-guide .find {
+  width: 100%;
+}
+.topic-guide h3 {
+  margin: 24px 0 10px;
+}
+.topic-guide details {
+  padding: 15px 0;
+  border-top: 1px solid var(--border);
+}
+.proto .topic-guide summary {
+  color: #e0dfe8;
+  font-weight: 600;
+}
+.topic-guide summary::marker {
+  color: var(--accent);
+}
+.topic-guide details p {
+  margin-top: 10px;
+}
+.save-methods,
+.next-files {
+  display: grid;
+  gap: 9px;
+}
+.save-methods button {
+  text-align: left;
+  padding: 15px;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.save-methods button svg:last-child {
+  margin-left: auto;
+}
+.sample-file,
+.next-files {
+  padding: 16px;
+  background: #111117;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  font-size: 13px;
+}
+.demo-modal footer.choice-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.demo-modal .confirm-action {
+  background: #4b232e;
+  color: #ffbdc8;
+  border-color: #8c4256;
+}
+.demo-modal .confirm-action:hover {
+  background: #642b3a;
+}
+.choice-symbol {
+  color: var(--amber);
+  background: #483421;
+  order: -1;
+  border: 0;
+}
+.modal-1:has(.choice-symbol) header {
+  justify-content: center;
+}
+.modal-1:has(.choice-symbol) header button {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+}
+.modal-1:has(.choice-symbol) .modal-body {
+  text-align: center;
+}
+.modal-1 .choice-actions button {
+  flex: 1;
+}
+.modal-2 .choice-actions {
+  flex-direction: column;
+}
+.modal-2 .choice-actions button {
+  width: 100%;
+}
+.demo-notice {
+  position: fixed;
+  z-index: 15;
+  max-width: min(440px, 92vw);
+  border: 1px solid #44404e;
+  padding: 12px 16px;
+  background: #24222e;
+  color: #f6f3ff;
+  border-radius: 13px;
+  box-shadow: 0 12px 40px #0007;
+  font-size: 14px;
+}
+.notice-0 {
+  bottom: 82px;
+  left: 4vw;
+}
+.notice-1 {
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  border-left: 4px solid var(--level);
+}
+.notice-2 {
+  top: 76px;
+  right: 4vw;
+  flex-wrap: wrap;
+}
+.notice-2 span {
+  flex: 1;
+  min-width: 120px;
+}
+.demo-notice .plain {
+  font-size: 13px;
+}
+.demo-notice svg:first-child,
+.activity-row svg {
+  color: var(--level);
+}
+:is(.demo-notice, .activity-row).success {
+  --level: var(--green);
+}
+:is(.demo-notice, .activity-row).info {
+  --level: var(--accent);
+}
+:is(.demo-notice, .activity-row).warning {
+  --level: var(--amber);
+}
+:is(.demo-notice, .activity-row).error {
+  --level: #ff91a9;
+}
+.activity-row {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 640px) {
+  .demo-mark,
+  .demo-mark svg {
+    width: 27px;
+    height: 27px;
+  }
+  .proto .state-switch select {
+    width: 125px;
+    padding-left: 4px;
+  }
+  .proto .state-switch button {
+    width: 25px;
+  }
+  .proto .state-switch b {
+    min-width: 68px;
+    font-size: 12px;
+  }
+  .proto .account .plain,
+  .proto .welcome-links .plain {
+    display: inline-flex;
+    font-size: 12px;
+  }
+  .proto .account .avatar,
+  .proto .account strong,
+  .proto .account i,
+  .proto .welcome-links a {
+    display: none;
+  }
+  .proto .account {
+    gap: 6px;
+  }
+  .proto .wordmark {
+    font-size: 14px;
+  }
+  .demo-modal .modal-body {
+    padding: 18px;
+    gap: 15px;
+  }
+  .demo-modal .choice-actions button {
+    width: 100%;
+    flex: auto;
+  }
+  .demo-modal h2 {
+    font-size: 20px;
+  }
+  .dest-choice button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .demo-notice {
+    font-size: 13px;
+    padding: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .proto .state-switch select {
+    width: 94px;
+  }
+  .proto .wordmark {
+    font-size: 12px;
+  }
+  .proto .account .plain,
+  .proto .welcome-links .plain {
+    font-size: 11px;
+  }
+  .proto .guide-card .primary {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}

@@ -1,10 +1,13 @@
 import { computed, onUnmounted, reactive, ref, type Ref } from 'vue'
+import { finishing } from './finishing'
 import { steps, type Clip } from './fixtures'
 
 // All operations stay in memory, including the destination and file checks.
 export const qty = (n: number, label = 'file') => n + ' ' + label + (n === 1 ? '' : 's')
 export const names = ['Landscape', 'Portrait']
 export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: () => void) {
+  const ui = finishing()
+  const stopped = ref(false)
   const page = ref(0)
   const folder = ref(false)
   const paused = ref(false)
@@ -54,7 +57,13 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: ()
       [
         'Clip library',
         'Review export',
-        paused.value ? 'Export paused' : retry.value ? 'Retrying files' : 'Downloading clips',
+        stopped.value
+          ? 'Export canceled'
+          : paused.value
+            ? 'Export paused'
+            : retry.value
+              ? 'Retrying files'
+              : 'Downloading clips',
         'Check your downloads',
         qty(missing.value.length) + ' missing',
         'Export complete',
@@ -80,11 +89,15 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: ()
       [
         '',
         '',
-        paused.value
-          ? 'Resume when you’re ready. Keep this tab open.'
-          : folder.value
-            ? 'Keep this tab open until all files are saved.'
-            : 'Keep this tab open. Allow multiple downloads if prompted.',
+        stopped.value
+          ? 'Continue with the remaining files while this tab is open. Files already ' +
+            (folder.value ? 'saved' : 'sent to your browser') +
+            ' will be skipped.'
+          : paused.value
+            ? 'Resume when you’re ready. Keep this tab open.'
+            : folder.value
+              ? 'Keep this tab open until all files are saved.'
+              : 'Keep this tab open. Allow multiple downloads if prompted.',
         folder.value
           ? 'Compare the files in Clips with the videos received from Twitch.'
           : 'Wait for downloads to finish, then select the folder to check for missing files. Nothing is uploaded.',
@@ -104,12 +117,14 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: ()
     if (page.value === 5 || index === undefined) return 'Verified'
     if (page.value === 1) return 'Ready'
     if (page.value === 3 || index < done.value) return sent.value
+    if (stopped.value) return 'Canceled'
     if (index > done.value) return 'Queued'
     return paused.value ? 'Paused' : 'Downloading'
   }
   let timer: number
   function go(next: number, repeat = false) {
     clearInterval(timer)
+    stopped.value = false
     page.value = next
     if (next === 0) folder.value = false
     paused.value = false
@@ -118,7 +133,20 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: ()
     if (next === 2) {
       timer = window.setInterval(
         () => {
-          if (!paused.value && ++done.value >= batch.value.length) go(3, repeat)
+          if (
+            !paused.value &&
+            !stopped.value &&
+            !ui.dialog.value &&
+            ++done.value >= batch.value.length
+          ) {
+            go(3, repeat)
+            ui.notify(
+              folder.value
+                ? 'Files saved. You can check the folder now.'
+                : 'Downloads sent. Wait for your browser to finish.',
+              'success',
+            )
+          }
         },
         Math.max(480, 2400 / batch.value.length),
       )
@@ -128,6 +156,8 @@ export function createFlow(selection: Ref<Clip[]>, mode: Ref<number>, verify: ()
   const initial = steps.indexOf(new URLSearchParams(location.search).get('step') || 'library')
   go(Math.max(initial, 0))
   return reactive({
+    ...ui,
+    stopped,
     page,
     selection,
     mode,
