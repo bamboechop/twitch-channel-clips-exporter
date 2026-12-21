@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 
-export async function mockAuth(page: Page, outcome = 'success') {
+export async function mockAuth(page: Page, outcome = 'success', manualReturn = false) {
   let client = '',
     challenge = ''
   if (outcome === 'expired')
@@ -16,9 +16,19 @@ export async function mockAuth(page: Page, outcome = 'success') {
     const params = new URL(route.request().url()).searchParams
     challenge = params.get('code_challenge')!
     client = params.get('client_id')!
+    expect(client).toBe('phase6-public-test')
+    expect(params.get('redirect_uri')).toBe(new URL(page.url()).origin + '/auth/callback')
     expect(params.get('scope')).toBe('channel:manage:clips')
     expect(params.get('code_challenge_method')).toBe('S256')
     const state = outcome === 'invalid' ? 'wrong' : params.get('state')
+    if (manualReturn) {
+      // Playwright routing only intercepts the first request in a redirect chain.
+      expect(params.get('redirect_uri')).toBe('https://clips.bamboechop.at/auth/callback')
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<a href="https://clips.bamboechop.at/auth/callback?state=${state}&amp;code=sample">Return to app</a>`,
+      })
+    }
     await route.fulfill({
       status: 302,
       headers: {
@@ -32,6 +42,7 @@ export async function mockAuth(page: Page, outcome = 'success') {
   })
   await page.route('https://id.twitch.tv/oauth2/token', (r) => {
     const params = new URLSearchParams(r.request().postData()!)
+    expect(params.get('redirect_uri')).toBe(new URL(page.url()).origin + '/auth/callback')
     expect(
       createHash('sha256').update(params.get('code_verifier')!).digest('base64url') === challenge,
     ).toBe(true)

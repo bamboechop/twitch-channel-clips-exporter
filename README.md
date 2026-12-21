@@ -44,7 +44,7 @@ Issues appear first in results. Search or filter by status and use **Retry** bes
 
 ## Development
 
-Use Node.js 24 and npm. Copy `.env.example` to `.env.local` and set `VITE_TWITCH_CLIENT_ID` to your Public Twitch application's client ID. Register `http://localhost:5173/auth/callback` for development and `https://clips.bamboechop.at/auth/callback` for the intended production host. Configure a future static host to serve the app at the callback path and exclude callback queries from access logs.
+Use Node.js 24 and npm. Copy [.env.example](.env.example) to `.env.local` for the shared public Twitch client. Its registered callbacks are `http://localhost:5173/auth/callback` and `https://clips.bamboechop.at/auth/callback`. The app uses the current origin. Only public IDs belong in these files. Restart Vite after changing them.
 
 ```sh
 npm ci
@@ -59,7 +59,7 @@ Clip previews load Twitch’s official player on demand and pass the current hos
 
 ## Production build
 
-Run `npm run build` with the intended public client ID. Serve only `dist/` over HTTPS. The [static hosting contract](docs/hosting.md) includes an [example nginx configuration](docs/nginx.example.conf), callback routing, cache rules, security headers and logging precautions. A local preview cannot establish production readiness. Complete [Phase 5 acceptance](docs/phase-5-acceptance.md) and supply operator and host details before public deployment.
+Copy [.env.production.example](.env.production.example) to `.env.production.local` for the production build. Run `npm run build` and publish only built output. Self-hosted Umami counts start-page loads only on the exact production origin, with no tracker script or callback tracking. Omitting the website ID disables it. See [hosting and analytics](docs/hosting.md), [privacy review](docs/privacy-review.md), the [owner deployment runbook](docs/deployment.md) and [Phase 6 acceptance](docs/phase-6-acceptance.md).
 
 ## Checks
 
@@ -73,18 +73,16 @@ npm run test:e2e
 npm run build
 ```
 
-The browser tests mock Twitch authorization, Helix, media and the clip iframe. Use a configured public client ID or set a dummy public ID for a test-only server. To exercise the production build, run `npm run build`, set `PLAYWRIGHT_PRODUCTION=1` in the environment, and run `npm run test:e2e`. Playwright starts a preview on port 5174 for that run. Optional environment overrides are `CHROMIUM_CHANNEL` and `FIREFOX_PATH` for installed Playwright-compatible browsers. Traces, video and automated failure screenshots are disabled.
-
-For a synthetic run in PowerShell, with the Playwright browsers installed and the local ports available, use a fresh shell and run the following. Build again with the intended public ID before using the output elsewhere.
+Playwright starts its own synthetic development server on port 5175. Twitch authorization, Helix, media and the player are mocked. For the production procedure set `PLAYWRIGHT_PRODUCTION=1`. Playwright then builds separately into `test-results/phase6-build` with synthetic Twitch and Umami IDs and previews on 5174. The production-origin tests intercept the entire network, serve that output locally and mock analytics. Never publish test output. Traces, video and automated failure screenshots are disabled.
 
 ```powershell
-$env:VITE_TWITCH_CLIENT_ID = 'phase5-public-test'
 npm run test:e2e
-npm run build
 $env:PLAYWRIGHT_PRODUCTION = '1'
-npm run test:e2e
+try { npm run test:e2e } finally { Remove-Item Env:PLAYWRIGHT_PRODUCTION }
 ```
+
+On Linux use `PLAYWRIGHT_PRODUCTION=1 npm run test:e2e`. Set `FIREFOX_PATH` for another Playwright-compatible Firefox.
 
 For installed Chrome or Edge, set `CHROMIUM_CHANNEL` to `chrome` or `msedge` and run `npm run test:e2e -- --project=Chromium`. Set `CAPTURE_RELEASE=1` for optional synthetic layout screenshots in ignored `test-results/phase5/`. Use only the isolated mocked tests for captures. Native picker permissions, live Twitch and hosted behavior require separate acceptance.
 
-See the [Phase 4 recovery checklist](docs/phase-4-acceptance.md), [Phase 3 batch checklist](docs/phase-3-acceptance.md), [Phase 2 library checklist](docs/phase-2-acceptance.md), [Phase 1 checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).
+See [Phase 5 release checks](docs/phase-5-acceptance.md), the [Phase 4 recovery checklist](docs/phase-4-acceptance.md), [Phase 3 batch checklist](docs/phase-3-acceptance.md), [Phase 2 library checklist](docs/phase-2-acceptance.md), [Phase 1 checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).
