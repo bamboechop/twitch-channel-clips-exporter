@@ -91,11 +91,16 @@ export class TwitchSession {
       throw e
     }
   }
-  async ready() {
+  async ready(forceValidation = false) {
     this.guard()
     if (this.#renewing) await this.#renewing
     else if (Date.now() >= this.#pair!.expires) await this.renew()
-    else if (!this.#validated || Date.now() - this.#validated >= hour) {
+    else if (
+      forceValidation ||
+      this.#checking ||
+      !this.#validated ||
+      Date.now() - this.#validated >= hour
+    ) {
       this.#checking ??= this.validate(this.#pair!.access).finally(() => {
         this.#checking = undefined
       })

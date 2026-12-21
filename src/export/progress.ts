@@ -11,6 +11,11 @@ export class Progress {
   private active = false
   private sizes = { landscape: [] as number[], portrait: [] as number[] }
   private completedBytes = 0
+  resetSpeed() {
+    this.samples = []
+    this.active = false
+    this.bytes = 0
+  }
   begin(now: number) {
     if (now - this.last >= stall) this.samples = []
     this.last = now
