@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import { ArrowUpRight, LogOut } from '@lucide/vue'
-import {
-  DialogRoot,
-  DialogTrigger,
-  DialogPortal,
-  DialogOverlay,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-} from 'reka-ui'
+import { ref } from 'vue'
+import SideDrawer from './SideDrawer.vue'
+import HelpTopics from '../app/HelpTopics.vue'
+import PrivacyNotice from '../app/PrivacyNotice.vue'
 import { useApp } from '../app/context'
 const { login, ask } = useApp()
+const drawer = ref<'How it works' | 'Privacy'>()
 </script>
 <template>
   <header class="top" :class="{ 'signed-in': login }">
@@ -20,19 +15,11 @@ const { login, ask } = useApp()
         <img src="/clapperboard.svg" alt="" width="35" height="35" />Channel Clips Exporter
       </div>
       <div class="welcome-links">
-        <DialogRoot
-          ><DialogTrigger class="plain">How it works</DialogTrigger
-          ><DialogPortal
-            ><DialogOverlay class="overlay" /><DialogContent class="help app"
-              ><DialogTitle>How it works</DialogTitle
-              ><DialogDescription
-                >Sign in with Twitch, select clips from your channel and review available formats.
-                Download individual MP4s through your browser or choose a supported folder for
-                automatic local verification.</DialogDescription
-              ><DialogClose>Close</DialogClose></DialogContent
-            ></DialogPortal
-          ></DialogRoot
-        >
+        <button class="plain" aria-haspopup="dialog" @click="drawer = 'How it works'">
+          How it works
+        </button>
+        <button class="plain" aria-haspopup="dialog" @click="drawer = 'Privacy'">Privacy</button>
+
         <template v-if="login"
           ><span class="account-divider" aria-hidden="true"></span
           ><b class="avatar" aria-hidden="true">{{ login.slice(0, 1).toUpperCase() }}</b
@@ -49,14 +36,43 @@ const { login, ask } = useApp()
       </div>
     </div>
   </header>
+  <SideDrawer v-if="drawer" :title="drawer" @close="drawer = undefined">
+    <HelpTopics v-if="drawer === 'How it works'" />
+    <PrivacyNotice v-else />
+  </SideDrawer>
 </template>
 <style scoped>
+.welcome-links {
+  gap: 12px;
+}
+.welcome-links strong {
+  max-width: 22vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  .top .container,
+  .top .welcome-links {
+    gap: 4px;
+  }
+  .top .welcome-links .plain {
+    padding-inline: 4px;
+  }
+  .top .wordmark {
+    white-space: normal;
+    line-height: 1.15;
+    font-size: 13px;
+  }
+}
+@media (max-width: 420px) {
+  .top .wordmark {
+    max-width: 140px;
+  }
+}
 .signed-in .welcome-links {
   gap: 10px;
 }
-.signed-in .wordmark {
-  white-space: nowrap;
-}
+
 .signed-in .account-divider {
   width: 1px;
   height: 23px;

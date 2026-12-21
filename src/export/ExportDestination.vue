@@ -2,13 +2,7 @@
 import { FolderOpen, FolderLock } from '@lucide/vue'
 import { useApp } from '../app/context'
 const { supportsFolder, folderName, pickerHint, denied, busy, choose, browser } = useApp().review
-const path = /Firefox\//.test(navigator.userAgent)
-  ? 'Firefox Settings › General › Files and Applications › Downloads'
-  : /Edg\//.test(navigator.userAgent)
-    ? 'Edge Settings › Downloads'
-    : /Chrome\//.test(navigator.userAgent)
-      ? 'Chrome Settings › Downloads'
-      : 'your browser’s download settings'
+import { downloadSettings as path } from '../ui/downloadSettings'
 </script>
 <template>
   <section v-if="denied" class="destination folder-error">
