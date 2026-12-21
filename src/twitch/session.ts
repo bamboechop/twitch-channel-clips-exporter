@@ -133,16 +133,16 @@ export class TwitchSession {
     for (;;) {
       this.guard()
       signal.throwIfAborted()
-      const now = Date.now()
-      const start = Math.max(
-        now,
-        this.#rateReset,
-        path === 'clips/downloads' ? this.#nextLookup : 0,
-      )
-      if (path === 'clips/downloads') this.#nextLookup = start + 650
-      if (start > now) await delay(start - now, signal)
       await this.ready()
       signal.throwIfAborted()
+      // Recheck after a wait or validation. Reserve the actual dispatch time.
+      const now = Date.now()
+      const start = Math.max(this.#rateReset, path === 'clips/downloads' ? this.#nextLookup : 0)
+      if (start > now) {
+        await delay(Math.min(start - now, 60000), signal)
+        continue
+      }
+      if (path === 'clips/downloads') this.#nextLookup = now + 650
       const access = this.#pair!.access
       let res: Response
       try {
@@ -163,7 +163,10 @@ export class TwitchSession {
       signal.throwIfAborted()
       const reset = Number(res.headers.get('ratelimit-reset')) * 1000
       if (res.status === 429 || res.headers.get('ratelimit-remaining') === '0') {
-        this.#rateReset = reset > Date.now() ? reset + 100 : Date.now() + 60000
+        this.#rateReset = Math.max(
+          this.#rateReset,
+          Number.isFinite(reset) && reset > Date.now() ? reset + 100 : Date.now() + 60000,
+        )
       }
       if (res.status === 401) {
         if (replayed) this.fail('Twitch authorization ended. Sign in again.')

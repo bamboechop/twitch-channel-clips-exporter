@@ -1,3 +1,4 @@
+import { Destination } from './destination'
 import type { Clip } from '../library/clips'
 import { ServiceError } from '../twitch/oauth'
 export type Orientation = 'landscape' | 'portrait'
@@ -29,28 +30,66 @@ export function filename(clip: Clip, format: Orientation, header: string | null)
     } catch {
       /* Fall back to the plain name. */
     }
-  if (!name || !/\.mp4$/i.test(name) || name.length > 180)
+  if (
+    !name ||
+    !/\.mp4$/i.test(name) ||
+    name.length > 180 ||
+    new TextEncoder().encode(name).length > 220
+  )
     name =
       clip.created_at.slice(0, 19).replace('T', '_') +
       ' - ' +
-      clip.title.slice(0, 60) +
+      truncate(clip.title || 'Untitled', 90) +
       ' - ' +
-      clip.id.slice(0, 70) +
+      truncate(clip.id, 85) +
       '_' +
       format +
       '.mp4'
   return name
     .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]/gu, '_')
     .replace(/^\.+/, '_')
-    .replace(/^(con|prn|aux|nul|com\d|lpt\d)(?=\s*\.)/i, '_$1')
+    .replace(/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?=\s*\.)/i, '_$1')
 }
 export class RejectedLink extends ServiceError {}
+function truncate(text: string, limit: number) {
+  const encoder = new TextEncoder()
+  let result = ''
+  for (const char of text) {
+    limit -= encoder.encode(char).length
+    if (limit < 0) break
+    result += char
+  }
+  return result
+}
+export class TransientTransfer extends ServiceError {}
 export async function download(
   clip: Clip,
   format: Orientation,
   url: string,
   signal: AbortSignal,
   beforeHandoff: () => Promise<void>,
+  destination = new Destination(),
+  progress: (bytes: number, total?: number) => void = () => {},
+) {
+  const { blob, header } = await receive(url, signal, progress).catch((error) => {
+    signal.throwIfAborted()
+    if (error instanceof TypeError) throw new TransientTransfer('Could not receive the video.')
+    throw error
+  })
+  signal.throwIfAborted()
+  const receipt = {
+    filename: filename(clip, format, header),
+    size: blob.size,
+    hash: await fingerprint(blob),
+  }
+  signal.throwIfAborted()
+  return destination.save(blob, receipt, signal, beforeHandoff)
+}
+
+async function receive(
+  url: string,
+  signal: AbortSignal,
+  progress: (bytes: number, total?: number) => void,
 ) {
   const response = await fetch(url, {
     credentials: 'omit',
@@ -58,34 +97,34 @@ export async function download(
     signal,
     cache: 'no-store',
   })
-  if ([401, 403, 404, 410].includes(response.status))
-    throw new RejectedLink('Media link expired. Review availability again.')
-  if (!response.ok)
-    throw new ServiceError('Media transfer failed. Check your connection and try again.')
-  const blob = await response.blob()
-  const expected = Number(response.headers.get('content-length'))
-  if (
-    !blob.size ||
-    (expected && expected !== blob.size) ||
-    (await blob.slice(4, 8).text()) !== 'ftyp'
-  )
-    throw new ServiceError('Incomplete or unexpected MP4. Retry the download.')
-  const receipt = {
-    filename: filename(clip, format, response.headers.get('content-disposition')),
-    size: blob.size,
-    hash: await fingerprint(blob),
+  if (!response.ok || !response.body) {
+    await response.body?.cancel().catch(() => {})
+    if ([401, 403, 404, 410].includes(response.status))
+      throw new RejectedLink('Media link expired.')
+    if (response.status >= 500 || [408, 429].includes(response.status))
+      throw new TransientTransfer('Media transfer interrupted.')
+    throw new ServiceError('Media transfer failed.')
   }
-  await beforeHandoff()
-  signal.throwIfAborted()
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = receipt.filename
-  try {
-    document.body.append(a)
-    a.click()
-  } finally {
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+  const length = Number(response.headers.get('content-length'))
+  const total =
+    Number.isSafeInteger(length) && length > 0 && !response.headers.has('content-encoding')
+      ? length
+      : undefined
+  const reader = response.body.getReader()
+  const parts: Uint8Array<ArrayBuffer>[] = []
+  let bytes = 0
+  for (;;) {
+    signal.throwIfAborted()
+    const { value, done } = await reader.read()
+    signal.throwIfAborted()
+    if (done) break
+    parts.push(value as Uint8Array<ArrayBuffer>)
+    bytes += value.byteLength
+    progress(bytes, total)
   }
-  return receipt
+  if (!bytes || (total && total !== bytes)) throw new TransientTransfer('Incomplete MP4.')
+  const blob = new Blob(parts, { type: 'video/mp4' })
+  parts.length = 0
+  if ((await blob.slice(4, 8).text()) !== 'ftyp') throw new ServiceError('Unexpected media format.')
+  return { blob, header: response.headers.get('content-disposition') }
 }
