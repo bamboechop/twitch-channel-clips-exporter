@@ -648,6 +648,50 @@ async function events(page: Page, ...names: string[]) {
 async function protectedTab(page: Page) {
   return page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
 }
+
+for (const folder of [false, true]) {
+  test(
+    'discarding a canceled export clears its notice in ' +
+      (folder ? 'folder' : 'browser') +
+      ' mode',
+    async ({ page }) => {
+      if (folder) await mockFolder(page)
+      await fixture(page, 2)
+      await button(page, 'Landscape').click()
+      await button(page, 'Review export').click()
+      if (folder) await button(page, 'Choose folder').click()
+      const transfer = await holdMedia(page)
+      await button(page, 'Download 2 files').click()
+      await transfer.active
+      try {
+        await button(page, 'Cancel').click()
+        await button(page, 'Cancel export').click()
+        const notice = page.locator('.session-notice')
+        await expect(notice).toContainText('Canceled. You can continue in this tab.')
+        await button(page, 'Back to library').click()
+        await button(page, 'Keep progress').click()
+        await expect(notice).toContainText('You can continue in this tab.')
+        await expect(button(page, 'Download 2 remaining files')).toBeEnabled()
+        await button(page, 'Back to library').click()
+        await button(page, 'Return to library').click()
+        await expect(button(page, 'Review export')).toBeFocused()
+        await expect(notice).toHaveCount(0, { timeout: 1000 })
+        await button(page, 'Review export').click()
+        await expect(button(page, 'Download 2 files')).toBeEnabled()
+        await expect(notice).toHaveCount(0)
+      } finally {
+        transfer.release()
+      }
+      await button(page, 'Session activity').click()
+      await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
+        'Export was canceled.',
+      ])
+      await page.keyboard.press('Escape')
+      await expect(button(page, 'Session activity')).toBeFocused()
+      await expect(page.locator('.session-notice')).toHaveCount(0)
+    },
+  )
+}
 test('holds scheduling during confirmation, pauses at 14 and continues only 21 canceled files', async ({
   page,
 }) => {
@@ -790,9 +834,11 @@ for (const action of ['automatic', 'pause', 'cancel', 'signout', 'leave', 'expir
       await button(page, 'Stop and sign out').click()
     }
     if (action === 'leave') {
+      await expect(page.locator('.session-notice')).toContainText('Connection interrupted.')
       await button(page, 'Back to library').click()
       await button(page, 'Return to library').click()
       await expect(button(page, 'Review export')).toBeFocused()
+      await expect(page.locator('.session-notice')).toContainText('Connection interrupted.')
     }
     if (action === 'expiry') {
       await page.clock.fastForward(86401000)

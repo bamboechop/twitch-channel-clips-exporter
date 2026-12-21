@@ -189,6 +189,8 @@ for (const change of ['unavailable', 'omitted clip', 'omitted format'] as const)
   })
 test('guards an unverified receipt on Back to library', async ({ page }) => {
   await requestFile(page)
+  const notice = page.locator('.session-notice')
+  await expect(notice).toContainText('Sent to browser.')
   const back = page.getByRole('button', { name: 'Back to library' })
   await back.click()
   await page.getByRole('button', { name: 'Keep progress' }).click()
@@ -197,6 +199,9 @@ test('guards an unverified receipt on Back to library', async ({ page }) => {
   await back.click()
   await page.getByRole('button', { name: 'Return to library' }).click()
   await expect(page.getByLabel('Select clip')).toBeChecked()
+  await expect(notice).toHaveCount(0, { timeout: 1000 })
+  await page.getByRole('button', { name: 'Session activity' }).click()
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText(['Sent to browser.'])
 })
 
 test('warns near the session deadline while Twitch is unreachable', async ({ page }) => {

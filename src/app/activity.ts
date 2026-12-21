@@ -3,23 +3,47 @@ import type { useSession } from './useSession'
 import type { useExportReview } from '../export/useExportReview'
 
 // Only catalog entries can enter the history. Never interpolate API or filesystem data.
-const catalog = {
-  sent: ['info', 'Sent to browser. Check your downloads list.'],
+// The optional third field replaces time-sensitive instructions in session history.
+const exportMessages = {
+  sent: ['info', 'Sent to browser. Check your downloads list.', 'Sent to browser.'],
   verified: ['success', 'All downloaded files verified locally.'],
   saved: ['success', 'Files saved and verified locally.'],
-  pending: ['info', 'Files saved. Finish verification in this tab.'],
-  mismatch: ['warning', 'Some files are missing or don’t match.'],
-  unreadable: ['error', 'Some files could not be read. Check access.'],
-  failed: ['error', 'Some transfers failed. Review the file list.'],
+  pending: [
+    'info',
+    'Files saved. Finish verification in this tab.',
+    'Files were saved with verification pending.',
+  ],
+  mismatch: [
+    'warning',
+    'Some files are missing or don’t match.',
+    'Some files were missing or didn’t match.',
+  ],
+  unreadable: [
+    'error',
+    'Some files could not be read. Check access.',
+    'Some files could not be read.',
+  ],
+  failed: ['error', 'Some transfers failed. Review the file list.', 'Some transfers failed.'],
   incomplete: ['warning', 'Batch finished with outstanding checks or files.'],
-  canceled: ['warning', 'Canceled. You can continue in this tab.'],
-  continued: ['info', 'Continuing with remaining files.'],
-  retried: ['info', 'Retry sent to browser. Check your downloads list.'],
+  canceled: ['warning', 'Canceled. You can continue in this tab.', 'Export was canceled.'],
+  continued: ['info', 'Continuing with remaining files.', 'Export resumed with remaining files.'],
+  retried: ['info', 'Retry sent to browser. Check your downloads list.', 'Retry sent to browser.'],
   retriedSaved: ['success', 'Retried files saved and verified.'],
-  offline: ['warning', 'Connection interrupted. Keep this tab open.'],
-  online: ['success', 'Connection restored.'],
-  blocked: ['error', 'Check folder access and free space.'],
+  blocked: [
+    'error',
+    'Check folder access and free space.',
+    'Folder access or storage was unavailable.',
+  ],
   restored: ['success', 'Folder access restored.'],
+} as const
+const catalog = {
+  ...exportMessages,
+  offline: [
+    'warning',
+    'Connection interrupted. Keep this tab open.',
+    'Connection was interrupted.',
+  ],
+  online: ['success', 'Connection restored.'],
   expiring: ['warning', 'Session ends within five minutes.'],
 } as const
 type Event = keyof typeof catalog
@@ -33,6 +57,9 @@ export function useActivity() {
     clearTimeout(timer)
     visible.value = false
     paused = false
+  }
+  function dismissExport() {
+    if (events.value[0] in exportMessages) dismiss()
   }
   function resume() {
     clearTimeout(timer)
@@ -51,7 +78,13 @@ export function useActivity() {
   }
   onScopeDispose(clear)
   return {
-    messages: computed(() => events.value.map((key) => catalog[key])),
+    latest: computed(() => catalog[events.value[0]]),
+    messages: computed(() =>
+      events.value.map((key) => {
+        const [tone, text, history] = catalog[key]
+        return [tone, history ?? text] as const
+      }),
+    ),
     alreadyAnnounced: computed(() =>
       ['offline', 'canceled', 'blocked', 'expiring', 'restored'].includes(events.value[0]),
     ),
@@ -60,6 +93,7 @@ export function useActivity() {
     notify,
     clear,
     dismiss,
+    dismissExport,
     resume,
     pause: () => {
       paused = true
@@ -98,7 +132,8 @@ export function sessionActivity(
   watch(
     review.view,
     (v, old) => {
-      if (!v || !old) return
+      if (!v) return activity.dismissExport()
+      if (!old) return
       if (v.blocked !== old.blocked) notify(v.blocked ? 'blocked' : 'restored')
       if (v.phase === old.phase) return
       if (v.phase === 'canceled') notify('canceled')

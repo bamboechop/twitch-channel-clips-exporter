@@ -3,8 +3,8 @@ import { computed, ref, watch, watchPostEffect } from 'vue'
 import { CheckCircle2, CircleAlert, History, Info, TriangleAlert, X } from '@lucide/vue'
 import { useApp } from './context'
 import SideDrawer from '../ui/SideDrawer.vue'
-const { messages, visible, dismiss, open, pause, resume, alreadyAnnounced } = useApp().activity
-const latest = computed(() => messages.value[0])
+const { messages, latest, visible, dismiss, open, pause, resume, alreadyAnnounced } =
+  useApp().activity
 // Connection loss, cancellation, access errors and expiry already have inline live regions.
 const announcement = computed(() =>
   visible.value && latest.value && !alreadyAnnounced.value ? latest.value[1] : '',
