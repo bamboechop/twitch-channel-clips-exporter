@@ -25,6 +25,6 @@ npm run test:e2e
 npm run build
 ```
 
-The browser tests mock Twitch authorization, Helix and media. Use a configured public client ID or set a dummy public ID for a test-only server. Optional environment overrides are `CHROMIUM_CHANNEL` and `FIREFOX_PATH` for installed Playwright-compatible browsers. Traces, video and automated failure screenshots are disabled.
+The browser tests mock Twitch authorization, Helix and media. Use a configured public client ID or set a dummy public ID for a test-only server. To exercise the production build, run `npm run build`, set `PLAYWRIGHT_PRODUCTION=1` in the environment, and run `npm run test:e2e`. Playwright starts a preview on port 5174 for that run. Optional environment overrides are `CHROMIUM_CHANNEL` and `FIREFOX_PATH` for installed Playwright-compatible browsers. Traces, video and automated failure screenshots are disabled.
 
 See the [real-account acceptance checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).

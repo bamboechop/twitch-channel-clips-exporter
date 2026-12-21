@@ -1,4 +1,13 @@
-import { watch, inject, onScopeDispose, provide, ref, shallowRef, type InjectionKey } from 'vue'
+import {
+  computed,
+  watch,
+  inject,
+  onScopeDispose,
+  provide,
+  ref,
+  shallowRef,
+  type InjectionKey,
+} from 'vue'
 import {
   authorization,
   consumeCallback,
@@ -20,17 +29,21 @@ function createAppState() {
   const clip = shallowRef<Clip | null>(null),
     selected = ref(false),
     prefs = ref(preferences())
-  const available = ref<Orientation[]>([]),
+  const available = ref<Orientation[]>(),
     orientation = ref<Orientation>(),
     receipt = shallowRef<Receipt>(),
     verification = ref(''),
     expiring = ref(false)
   const client = import.meta.env.VITE_TWITCH_CLIENT_ID
+  const unverifiedReceipt = computed(() => !!receipt.value && verification.value !== 'Verified')
+  let redirect: AbortController | undefined
   let session: TwitchSession | undefined,
     review: ExportReview | undefined,
     timer: ReturnType<typeof setInterval> | undefined,
     deadlineTimer: ReturnType<typeof setTimeout> | undefined
   function reset() {
+    redirect?.abort()
+    redirect = undefined
     session?.close()
     session = undefined
     review = undefined
@@ -47,7 +60,7 @@ function createAppState() {
     busy.value = false
     clip.value = null
     selected.value = false
-    available.value = []
+    available.value = undefined
     orientation.value = undefined
     receipt.value = undefined
     verification.value = ''
@@ -86,8 +99,8 @@ function createAppState() {
     const s = session
     if (!s?.account) return
     try {
-      await s.ready()
       expiring.value = s.deadline - Date.now() <= 5 * 60000
+      await s.ready()
     } catch (e) {
       if (s !== session) return
       if (s.signal.aborted) {
@@ -102,9 +115,7 @@ function createAppState() {
     e.returnValue = ''
   }
   watch(
-    () =>
-      screen.value === 'review' &&
-      (busy.value || (!!receipt.value && verification.value !== 'Verified')),
+    () => screen.value === 'review' && (busy.value || unverifiedReceipt.value),
     (atRisk) => {
       if (atRisk) window.addEventListener('beforeunload', warnBeforeUnload)
       else window.removeEventListener('beforeunload', warnBeforeUnload)
@@ -124,12 +135,22 @@ function createAppState() {
   async function connect() {
     if (screen.value === 'connecting') return
     screen.value = 'connecting'
+    const attempt = new AbortController()
+    redirect = attempt
     try {
-      location.assign(await authorization(client))
+      const url = await authorization(client, attempt.signal)
+      attempt.signal.throwIfAborted()
+      location.assign(url)
     } catch (e) {
+      if (attempt.signal.aborted) return
+      reset()
       screen.value = 'auth-error'
       report(e)
     }
+  }
+  function cancelSignIn() {
+    if (redirect) window.stop()
+    reset()
   }
   async function callback() {
     screen.value = 'connecting'
@@ -157,10 +178,15 @@ function createAppState() {
   }
   function back() {
     if (busy.value) return
+    if (
+      unverifiedReceipt.value &&
+      !window.confirm('Return to the library and discard this unverified download receipt?')
+    )
+      return
     review = undefined
     receipt.value = undefined
     verification.value = ''
-    available.value = []
+    available.value = undefined
     orientation.value = undefined
     error.value = ''
     screen.value = 'library'
@@ -169,7 +195,7 @@ function createAppState() {
     if (!selected.value || !clip.value) return
     const chosen = clip.value
     screen.value = 'review'
-    available.value = []
+    available.value = undefined
     orientation.value = undefined
     return run(async (s) => {
       review = new ExportReview(s, chosen)
@@ -183,16 +209,25 @@ function createAppState() {
   }
   function send() {
     const format = orientation.value
-    if (!review || !format || receipt.value) return
+    const current = review
+    if (!current || !format || !available.value?.includes(format) || receipt.value) return
     return run(async (s) => {
-      const result = await review!.send(format)
-      s.guard()
-      receipt.value = result
+      try {
+        const result = await current.send(format)
+        s.guard()
+        receipt.value = result
+      } finally {
+        if (review === current && !s.signal.aborted) {
+          available.value = current.formats
+          if (!available.value?.includes(format)) orientation.value = undefined
+        }
+      }
     })
   }
   function checkFile(file: File) {
     if (!receipt.value) return
     return run(async (s) => {
+      verification.value = ''
       await s.ready()
       const match = await verify(file, receipt.value!)
       s.guard()
@@ -214,6 +249,7 @@ function createAppState() {
     verification,
     expiring,
     connect,
+    cancelSignIn,
     reset,
     changeFormat,
     back,

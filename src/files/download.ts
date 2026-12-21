@@ -11,7 +11,14 @@ export async function fingerprint(file: Blob) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 export async function verify(file: File, receipt: Receipt) {
-  return file.size === receipt.size && (await fingerprint(file)) === receipt.hash
+  if (file.size !== receipt.size) return false
+  try {
+    return (await fingerprint(file)) === receipt.hash
+  } catch {
+    throw new ServiceError(
+      'Could not read the file for verification. Choose the saved MP4 and try again.',
+    )
+  }
 }
 export function filename(clip: Clip, format: Orientation, header: string | null) {
   let name = header?.match(/filename="?([^";]+)/i)?.[1]

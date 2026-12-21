@@ -54,7 +54,7 @@ function picked(event: Event) {
           <p v-if="busy" class="check-status">
             {{ orientation ? 'Preparing MP4…' : 'Checking available formats…' }}
           </p>
-          <template v-else-if="available.length || !error"
+          <template v-else-if="available"
             ><label
               v-for="f in (['landscape', 'portrait'] as const).filter(
                 (f) => prefs.format === 'both' || prefs.format === f,

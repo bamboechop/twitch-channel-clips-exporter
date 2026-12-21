@@ -11,11 +11,12 @@ const encode = (bytes: Uint8Array) =>
 const random = () => encode(crypto.getRandomValues(new Uint8Array(32)))
 const redirect = () => location.origin + '/auth/callback'
 
-export async function authorization(client: string) {
+export async function authorization(client: string, signal: AbortSignal) {
   if (!client) throw new ServiceError('Configure the public Twitch client ID and restart the app.')
   const state = random(),
     verifier = random()
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  signal.throwIfAborted()
   try {
     sessionStorage.setItem(pendingKey, JSON.stringify({ state, verifier, time: Date.now() }))
   } catch {

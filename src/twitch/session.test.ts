@@ -156,5 +156,10 @@ describe('Twitch session', () => {
     ]
     vi.advanceTimersByTime(650)
     expect(await review.check()).toEqual(['portrait'])
+    links = []
+    vi.advanceTimersByTime(650)
+    await expect(review.check()).rejects.toThrow('omitted')
+    expect(review.formats).toBeUndefined()
+    await expect(review.send('portrait')).rejects.toThrow('unavailable')
   })
 })

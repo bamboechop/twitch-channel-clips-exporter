@@ -15,6 +15,15 @@ it('requires both file size and content, independent of the local name', async (
   expect(await verify(new File(['xyz'], 'original.mp4'), receipt)).toBe(false)
   expect(await verify(new File([], 'empty'), receipt)).toBe(false)
 })
+it('explains a failed local file read and allows a later verification', async () => {
+  const file = new File(['abc'], 'saved.mp4')
+  const receipt = { filename: file.name, size: file.size, hash: await fingerprint(file) }
+  vi.spyOn(file, 'arrayBuffer').mockRejectedValueOnce(
+    new DOMException('Unreadable', 'NotReadableError'),
+  )
+  await expect(verify(file, receipt)).rejects.toThrow('Could not read the file')
+  expect(await verify(file, receipt)).toBe(true)
+})
 it.each([new Response(null, { status: 500 }), new Response('not video')])(
   'rejects failed and incomplete media transfers',
   async (response) => {

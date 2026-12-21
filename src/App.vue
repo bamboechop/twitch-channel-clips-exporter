@@ -5,7 +5,7 @@ import LandingPage from './ui/LandingPage.vue'
 import IllustratedState from './ui/IllustratedState.vue'
 import LibraryView from './library/LibraryView.vue'
 import ReviewView from './export/ReviewView.vue'
-const { screen, connect, error, expiring } = provideApp()
+const { screen, connect, cancelSignIn, reset, error, expiring } = provideApp()
 </script>
 <template>
   <div class="app" :class="{ 'signed-out': screen === 'welcome' }">
@@ -18,12 +18,14 @@ const { screen, connect, error, expiring } = provideApp()
       kind="Loading"
       title="Signing in with Twitch"
       body="Connecting your channel to this tab…"
-    /><IllustratedState
+      ><button class="plain" @click="cancelSignIn">Cancel</button></IllustratedState
+    ><IllustratedState
       v-else-if="screen === 'auth-error'"
       kind="Error"
       title="Sign in to continue"
       :body="error"
-      ><button class="primary" @click="connect">Sign in with Twitch</button></IllustratedState
+      ><button class="primary" @click="connect">Sign in with Twitch</button>
+      <button class="plain" @click="reset">Back to start</button></IllustratedState
     ><LibraryView v-else-if="screen === 'library'" /><ReviewView v-else />
   </div>
 </template>
