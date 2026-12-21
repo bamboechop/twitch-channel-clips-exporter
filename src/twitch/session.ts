@@ -1,0 +1,154 @@
+import { oauth, scope, SessionError, ServiceError, tokenPair } from './oauth'
+import { delay } from './delay'
+const hour = 3600000
+export class TwitchSession {
+  readonly #controller = new AbortController()
+  readonly signal = this.#controller.signal
+  #pair?: Awaited<ReturnType<typeof tokenPair>>
+  #account?: { id: string; login: string }
+  #validated = 0
+  #deadline = 0
+  #nextLookup = 0
+  #rateReset = 0
+  #checking?: Promise<void>
+  #renewing?: Promise<void>
+  constructor(private readonly client: string) {}
+  get account() {
+    return this.#account
+  }
+  get deadline() {
+    return this.#deadline
+  }
+  close() {
+    this.#controller.abort()
+    this.#pair = undefined
+    this.#account = undefined
+  }
+  guard() {
+    this.signal.throwIfAborted()
+    if (this.#deadline && Date.now() >= this.#deadline)
+      this.fail('Your 24-hour session ended. Sign in again.')
+  }
+  private fail(message: string): never {
+    this.close()
+    throw new SessionError(message)
+  }
+  async login(grant: Record<string, string>) {
+    const pair = await tokenPair(this.client, grant, this.signal)
+    this.guard()
+    this.#pair = pair
+    await this.validate(pair.access)
+    this.guard()
+    this.#deadline = Date.now() + 24 * hour
+  }
+  private async validate(access: string) {
+    const res = await fetch(oauth + 'validate', {
+      headers: { Authorization: 'OAuth ' + access },
+      signal: this.signal,
+      cache: 'no-store',
+      credentials: 'omit',
+    })
+    if (res.status === 401) this.fail('Twitch authorization ended. Sign in again.')
+    if (!res.ok)
+      throw new ServiceError('Could not validate your session. Check your connection and retry.')
+    const data = await res.json()
+    this.guard()
+    if (
+      data.client_id !== this.client ||
+      typeof data.user_id !== 'string' ||
+      !data.user_id ||
+      !Array.isArray(data.scopes) ||
+      !data.scopes.includes(scope) ||
+      (this.#account && data.user_id !== this.#account.id)
+    )
+      this.fail('Account or clip permission changed. Sign in again.')
+    this.#account = { id: data.user_id, login: data.login || data.user_id }
+    this.#validated = Date.now()
+  }
+  private renew() {
+    if (!this.#renewing)
+      this.#renewing = this.rotate().finally(() => {
+        this.#renewing = undefined
+      })
+    return this.#renewing
+  }
+  private async rotate() {
+    try {
+      const pair = await tokenPair(
+        this.client,
+        { grant_type: 'refresh_token', refresh_token: this.#pair!.refresh },
+        this.signal,
+      )
+      this.guard()
+      this.#pair = pair
+      this.#validated = 0
+      await this.validate(pair.access)
+    } catch (e) {
+      if (e instanceof SessionError) this.close()
+      throw e
+    }
+  }
+  async ready() {
+    this.guard()
+    if (this.#renewing) await this.#renewing
+    else if (Date.now() >= this.#pair!.expires) await this.renew()
+    else if (!this.#validated || Date.now() - this.#validated >= hour) {
+      this.#checking ??= this.validate(this.#pair!.access).finally(() => {
+        this.#checking = undefined
+      })
+      await this.#checking
+    }
+    this.guard()
+  }
+  async get<T>(path: 'clips' | 'clips/downloads', params: URLSearchParams): Promise<T[]> {
+    let replayed = false,
+      retries = 0
+    for (;;) {
+      this.guard()
+      const now = Date.now()
+      const start = Math.max(
+        now,
+        this.#rateReset,
+        path === 'clips/downloads' ? this.#nextLookup : 0,
+      )
+      if (path === 'clips/downloads') this.#nextLookup = start + 650
+      if (start > now) await delay(start - now, this.signal)
+      await this.ready()
+      const access = this.#pair!.access
+      const res = await fetch('https://api.twitch.tv/helix/' + path + '?' + params, {
+        headers: { Authorization: 'Bearer ' + access, 'Client-Id': this.client },
+        signal: this.signal,
+        credentials: 'omit',
+        cache: 'no-store',
+      })
+      this.guard()
+      const reset = Number(res.headers.get('ratelimit-reset')) * 1000
+      if (res.status === 429 || res.headers.get('ratelimit-remaining') === '0') {
+        this.#rateReset = reset > Date.now() ? reset + 100 : Date.now() + 60000
+      }
+      if (res.status === 401) {
+        if (replayed) this.fail('Twitch authorization ended. Sign in again.')
+        replayed = true
+        if (access === this.#pair!.access) await this.renew()
+        continue
+      }
+      if (!res.ok) {
+        if (retries < 2 && (res.status === 429 || res.status >= 500)) {
+          retries++
+          if (res.status !== 429) await delay(1000 * retries, this.signal)
+          continue
+        }
+        throw new ServiceError(
+          res.status === 429
+            ? 'Twitch is limiting requests. Wait a minute and retry.'
+            : 'Twitch could not complete this request. Please retry.',
+        )
+      }
+      const body = await res.json()
+      this.guard()
+      if (!Array.isArray(body.data))
+        throw new ServiceError('Unexpected Twitch response. Please retry.')
+      return body.data
+    }
+  }
+}
