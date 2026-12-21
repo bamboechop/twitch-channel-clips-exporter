@@ -4,6 +4,12 @@ A client-side tool for broadcasters to browse and export clips from their Twitch
 
 The library scans from channel creation through the start of the scan. Twitch does not report an authoritative inventory total. If a date window could not be checked, the library shows the clips retrieved so far and offers to retry the unresolved windows.
 
+## Help, activity and privacy
+
+Open **How it works** before or after signing in. Search the questions or read the suggested topic for the current step. Help and **Session activity** leave an active export running. Use the history icon in the header or **Activity** in a notification to see the last eight messages, newest first. The history is private to this tab’s session.
+
+**Privacy** explains what Twitch shares, browser storage, the optional player and local file checks. Sign-out, reload and the 24-hour cutoff discard the authenticated session. Disconnect the app in [Twitch settings](https://www.twitch.tv/settings/connections) to revoke access. Clear this site’s data to remove preferences. Saved files remain under your control.
+
 ## Batch review and export
 
 1. Select clips across pages and filters. The library estimates the maximum for your chosen format. **Review export** freezes the selection, including hidden clips, and checks [Twitch’s temporary download links](https://dev.twitch.tv/docs/api/reference/clips#get-clips-download) in batches of up to ten. Review search and status filters only change which rows you see.
@@ -51,6 +57,10 @@ Open [the local app](http://localhost:5173). Access and refresh tokens stay in t
 
 Clip previews load Twitch’s official player on demand and pass the current hostname as the embed parent. Twitch requires HTTPS and a player at least 400 × 300 CSS pixels. The local HTTP app uses `parent=localhost`, but playback there depends on Twitch and browser behavior. Use an HTTPS origin to verify live playback. **Open on Twitch** is available in every preview, including on screens too narrow for the player. [Twitch embed requirements](https://dev.twitch.tv/docs/embed/) · [Clip iframe reference](https://dev.twitch.tv/docs/embed/video-and-clips/)
 
+## Production build
+
+Run `npm run build` with the intended public client ID. Serve only `dist/` over HTTPS. The [static hosting contract](docs/hosting.md) includes an [example nginx configuration](docs/nginx.example.conf), callback routing, cache rules, security headers and logging precautions. A local preview cannot establish production readiness. Complete [Phase 5 acceptance](docs/phase-5-acceptance.md) and supply operator and host details before public deployment.
+
 ## Checks
 
 ```sh
@@ -64,5 +74,17 @@ npm run build
 ```
 
 The browser tests mock Twitch authorization, Helix, media and the clip iframe. Use a configured public client ID or set a dummy public ID for a test-only server. To exercise the production build, run `npm run build`, set `PLAYWRIGHT_PRODUCTION=1` in the environment, and run `npm run test:e2e`. Playwright starts a preview on port 5174 for that run. Optional environment overrides are `CHROMIUM_CHANNEL` and `FIREFOX_PATH` for installed Playwright-compatible browsers. Traces, video and automated failure screenshots are disabled.
+
+For a synthetic run in PowerShell, with the Playwright browsers installed and the local ports available, use a fresh shell and run the following. Build again with the intended public ID before using the output elsewhere.
+
+```powershell
+$env:VITE_TWITCH_CLIENT_ID = 'phase5-public-test'
+npm run test:e2e
+npm run build
+$env:PLAYWRIGHT_PRODUCTION = '1'
+npm run test:e2e
+```
+
+For installed Chrome or Edge, set `CHROMIUM_CHANNEL` to `chrome` or `msedge` and run `npm run test:e2e -- --project=Chromium`. Set `CAPTURE_RELEASE=1` for optional synthetic layout screenshots in ignored `test-results/phase5/`. Use only the isolated mocked tests for captures. Native picker permissions, live Twitch and hosted behavior require separate acceptance.
 
 See the [Phase 4 recovery checklist](docs/phase-4-acceptance.md), [Phase 3 batch checklist](docs/phase-3-acceptance.md), [Phase 2 library checklist](docs/phase-2-acceptance.md), [Phase 1 checklist](docs/phase-1-acceptance.md) and [approved architecture](docs/v1-plan.md).

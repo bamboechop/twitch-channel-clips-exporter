@@ -14,7 +14,7 @@ function status(job: Job) {
   if (job.transfer !== 'Pending') return job.transfer
   return job.availability
 }
-function present(engine: ExportReview) {
+function present(engine: ExportReview, outcome?: 'verification' | 'batch') {
   const { jobs, clips, formats, current, phase } = engine
   const remaining = new Set(engine.remaining)
   const interrupted = [
@@ -73,6 +73,8 @@ function present(engine: ExportReview) {
       j.verification === 'Unreadable',
   ).length
   return {
+    reconnecting: engine.reconnecting,
+    outcome,
     interrupted,
     remaining: remaining.size,
     retries,
@@ -172,6 +174,7 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
     timer = setInterval(() => {
       if (current === request) metrics.value = current.engine.metrics()
     }, 300)
+    const { completedChecks, batch, phase } = current.engine
     const recovering = current.engine.phase === 'offline'
     error.value = ''
     try {
@@ -186,7 +189,16 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
       if (current === request) {
         clearInterval(timer)
         metrics.value = {}
-        view.value = present(current.engine)
+        const engine = current.engine
+        const batchRan = batch !== engine.batch || phase === 'paused' || recovering
+        view.value = present(
+          engine,
+          batchRan
+            ? 'batch'
+            : completedChecks !== engine.completedChecks
+              ? 'verification'
+              : undefined,
+        )
         busy.value = false
         scheduleRecovery(recovering ? 10000 : 0)
       }

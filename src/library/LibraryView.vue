@@ -30,6 +30,7 @@ const { loading, clips, count, issues, metadataFailed, error, retry, retryMetada
 const {
   rows,
   sorted,
+  range,
   page,
   order,
   filters,
@@ -46,11 +47,15 @@ const {
   setFilters,
 } = library
 const pending = computed(() => loading.value && !clips.value.length)
+const clipCount = computed(
+  () => clips.value.length + (clips.value.length === 1 ? ' clip' : ' clips'),
+)
 const partial = computed(() => issues.value.length > 0)
 const empty = computed(() => !loading.value && !clips.value.length)
 const open = ref(false)
 const panel = ref<HTMLElement>()
 const controls = ref<HTMLElement>()
+const pageSelection = ref<HTMLInputElement>()
 const preview = shallowRef<{ rows: readonly LibraryClip[]; start: string; trigger: HTMLElement }>()
 function openPreview(clip: LibraryClip, event: Event) {
   preview.value = {
@@ -88,6 +93,16 @@ function scrollToList() {
   if (offset < 0) window.scrollBy(0, offset)
 }
 watch([page, filters, order, () => prefs.value.pageSize], scrollToList, { flush: 'post' })
+async function afterPagination(source: HTMLElement) {
+  // Wait for the list scroll and for boundary buttons to become disabled.
+  await nextTick()
+  if (controls.value?.contains(source) && !source.matches(':disabled')) return
+  const target = pageSelection.value
+  if (!target) return
+  target.focus({ preventScroll: true })
+  if (target.getBoundingClientRect().bottom > innerHeight - 4)
+    target.scrollIntoView({ block: 'nearest' })
+}
 watch(
   open,
   (enabled) => {
@@ -128,11 +143,9 @@ watch(
       <h1>
         Clip library
         <span v-if="pending" class="ghost" aria-hidden="true"></span>
-        <span
-          v-else
-          :aria-label="partial ? clips.length + ' clips loaded' : clips.length + ' clips'"
-          >{{ clips.length }}</span
-        >
+        <span v-else :aria-label="partial ? clipCount + ' loaded' : clipCount">{{
+          clips.length
+        }}</span>
       </h1>
       <button
         class="plain"
@@ -171,8 +184,13 @@ watch(
         <div ref="controls" class="library-controls">
           <div :inert="pending">
             <LibraryTools v-model:open="open" />
-            <LibraryPages v-if="sorted.length && !pending" label="Clip pages" />
+            <LibraryPages
+              v-if="sorted.length && !pending"
+              label="Clip pages"
+              @navigate="afterPagination"
+            />
             <div v-else class="pages-placeholder"></div>
+            <span class="sr-only" role="status" aria-atomic="true">{{ range }}</span>
           </div>
         </div>
 
@@ -191,8 +209,7 @@ watch(
             <span role="alert"
               ><TriangleAlert />
               <span
-                >{{ clips.length }} clips loaded. Scan incomplete.
-                {{ error || issues[0]?.message }}</span
+                >{{ clipCount }} loaded. Scan incomplete. {{ error || issues[0]?.message }}</span
               >
             </span>
             <button class="plain" aria-label="Retry remaining clips" @click="retry">
@@ -206,6 +223,7 @@ watch(
           <div v-if="rows.length && !pending" class="bulk library-bulk">
             <label>
               <input
+                ref="pageSelection"
                 type="checkbox"
                 :checked="onPage === rows.length"
                 :indeterminate="onPage > 0 && onPage < rows.length"
@@ -214,8 +232,11 @@ watch(
               This page ({{ rows.length }})
             </label>
             <button class="plain" @click="changeSelection(() => bulk(true), $event)">
-              {{ shown === sorted.length ? 'Deselect' : 'Select' }} all {{ sorted.length }}
-              {{ partial ? 'loaded matches' : 'matching' }}
+              {{ shown === sorted.length ? 'Deselect' : 'Select' }}
+              <template v-if="partial && sorted.length === 1">loaded clip</template>
+              <template v-else
+                >all {{ sorted.length }} {{ partial ? 'loaded matches' : 'matching' }}</template
+              >
             </button>
             <button
               v-if="selectedCount"
@@ -315,7 +336,11 @@ watch(
             </template>
           </div>
         </div>
-        <LibraryPages v-if="sorted.length && !pending" label="Clip pages below list" />
+        <LibraryPages
+          v-if="sorted.length && !pending"
+          label="Clip pages below list"
+          @navigate="afterPagination"
+        />
       </div>
 
       <LibrarySummary />

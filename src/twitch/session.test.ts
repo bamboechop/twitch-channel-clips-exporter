@@ -121,6 +121,16 @@ describe('Twitch session', () => {
     expect(s.account).toBeUndefined()
     expect(reads).toBe(0)
   })
+  it('stops concurrent reads if a rotated token has lost its clip scope', async () => {
+    await login()
+    granted = []
+    vi.advanceTimersByTime(60000)
+    const results = await Promise.allSettled([firstClip(s), firstClip(s)])
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected'])
+    expect([refreshes, validations, reads]).toEqual([1, 2, 0])
+    expect(s.account).toBeUndefined()
+    expect(s.signal.aborted).toBe(true)
+  })
   it('retains the original 24-hour limit across renewals', async () => {
     await login()
     vi.advanceTimersByTime(23 * 3600000)

@@ -12,7 +12,7 @@ A broadcaster signs in, finds clips from their own channel, reviews available fo
 
 ## Code and state ownership
 
-Use Node 24, npm, Vite, Vue 3 with strict TypeScript, Tailwind, Reka UI primitives, Lucide, TanStack Table for Vue, Vitest and Playwright. Keep the approved visual styling in shared tokens and components. Use the MIT license for project code.
+Use Node 24, npm, Vite, Vue 3 with strict TypeScript, Tailwind, Lucide, TanStack Table for Vue, Vitest and Playwright. Build dialogs and drawers with native HTML `<dialog>` elements and shared Vue components. Keep styling, focus management and reduced-motion behavior consistent across them. Use the MIT license for project code.
 
 | Area | Owns | Boundary |
 | --- | --- | --- |

@@ -89,10 +89,14 @@ const title = computed(() => {
 })
 const heading = ref<HTMLElement>()
 onMounted(() => heading.value?.focus({ preventScroll: true }))
-watch(step, async () => {
-  await nextTick()
-  heading.value?.focus()
-})
+watch(
+  () => v.value?.phase,
+  async () => {
+    await nextTick()
+    if (document.activeElement === document.body && !document.querySelector('dialog[open]'))
+      heading.value?.focus()
+  },
+)
 function qty(n: number, unit = 'file') {
   return n + ' ' + unit + (n === 1 ? '' : 's')
 }
@@ -144,6 +148,7 @@ function picked(event: Event) {
             v-else-if="downloading"
             class="progress-ring"
             role="progressbar"
+            aria-describedby="export-summary"
             :aria-label="v.additionalBatch ? 'Current batch' : 'Download progress'"
             :aria-valuenow="percent"
             :style="{ '--percent': percent + '%' }"
@@ -156,7 +161,7 @@ function picked(event: Event) {
             /><CheckCircle2 v-else-if="verified" /><FolderCheck v-else />
           </div>
           <h1 tabindex="-1" ref="heading">{{ title }}</h1>
-          <p class="guide-summary" aria-live="polite">
+          <p class="guide-summary" id="export-summary">
             <template v-if="checking"
               >Checking video formats… {{ v.checked }} of {{ v.clips.length }}</template
             >

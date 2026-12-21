@@ -398,3 +398,56 @@ html:has(.filter-drawer[open]) {
     display: none;
   }
 }
+
+.facet-option {
+  overflow-wrap: anywhere;
+}
+.app .facet-option input {
+  flex: none;
+}
+.library-pages select {
+  max-width: 100%;
+}
+.library-pages label {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .app .library-page .item :focus-visible {
+    scroll-margin-top: 210px;
+  }
+  .app .library-page .library-title h1 {
+    font-size: clamp(16px, 5vw, 23px);
+  }
+  .library-pages button.plain {
+    flex: none;
+  }
+  .filter-drawer footer {
+    flex-wrap: wrap;
+  }
+}
+
+/* At high zoom, leave room for a focused row below both sticky bars. */
+@media (max-height: 340px) {
+  .app .library-page {
+    --library-title-height: 40px;
+  }
+  .library-page .library-controls {
+    padding-bottom: 4px;
+  }
+  .library-controls .toolbar {
+    row-gap: 3px;
+  }
+  .library-controls .toolbar :is(.find, .select, .drawer-trigger) {
+    min-height: 30px;
+  }
+  .app .library-page .sheet :is(input, button, a, :focus-visible) {
+    scroll-margin-block: 110px 6px;
+  }
+  .filter-drawer :is(header, footer) {
+    padding: 6px 12px;
+  }
+  .filter-drawer .filter-fields {
+    padding: 10px 12px;
+    scroll-padding-block: 6px;
+  }
+}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cycleFocus } from '../ui/dialogFocus'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   CalendarDays,
@@ -13,7 +14,7 @@ import {
   X,
 } from '@lucide/vue'
 import { useApp } from '../app/context'
-import { clipDate, clipTitle, creatorName, gameName, type LibraryClip } from './clips'
+import { clipDate, clipDuration, clipTitle, creatorName, gameName, type LibraryClip } from './clips'
 import { clipEmbed, clipLink } from '../twitch/embed'
 import ClipThumbnail from './ClipThumbnail.vue'
 import './preview.css'
@@ -159,6 +160,7 @@ function chooseTile(event: MouseEvent, i: number) {
 
 <template>
   <dialog
+    @keydown.tab="cycleFocus"
     ref="dialog"
     class="preview-dialog"
     aria-label="Clip preview"
@@ -266,15 +268,22 @@ function chooseTile(event: MouseEvent, i: number) {
                 :style="{ left: tile.index * stride + 5 + 'px' }"
                 :tabindex="tile.index === index ? 0 : -1"
                 :aria-current="tile.index === index"
-                :aria-label="tile.index + 1 + ' of ' + rows.length + ' · ' + clipTitle(tile.clip)"
+                :aria-label="
+                  tile.index +
+                  1 +
+                  ' of ' +
+                  rows.length +
+                  ' · ' +
+                  clipTitle(tile.clip) +
+                  ' · ' +
+                  clipDuration(tile.clip) +
+                  (hasSelection(tile.clip.id) ? ' · Selected' : '')
+                "
                 :title="clipTitle(tile.clip)"
                 @click="chooseTile($event, tile.index)"
               >
                 <ClipThumbnail :clip="tile.clip" />
-                <span
-                  v-if="hasSelection(tile.clip.id)"
-                  class="preview-selected"
-                  aria-label="Selected"
+                <span v-if="hasSelection(tile.clip.id)" class="preview-selected" aria-hidden="true"
                   ><Check
                 /></span>
               </button>

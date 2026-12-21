@@ -216,7 +216,7 @@
 .guide-steps li + li:before {
   content: '';
   height: 1px;
-  width: clamp(16px, 5vw, 68px);
+  width: clamp(16px, 3vw, 50px);
   background: #41414c;
   margin: 0 10px 0 19px;
 }
@@ -668,4 +668,8 @@
     font-size: 13px;
     padding: 0 8px;
   }
+}
+
+.guide-details .item :focus-visible {
+  scroll-margin-top: 155px;
 }

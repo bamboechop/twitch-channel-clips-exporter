@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cycleFocus } from '../ui/dialogFocus'
 import { Search, SlidersHorizontal, ChevronDown, ArrowDown, ArrowUp, X } from '@lucide/vue'
 import { onUnmounted, ref } from 'vue'
 import { sortLabels, type SortKey } from '../app/preferences'
@@ -82,6 +83,7 @@ function clearSearch() {
       </label>
     </div>
     <dialog
+      @keydown.tab="cycleFocus"
       v-if="compact"
       id="filter-drawer"
       ref="drawer"

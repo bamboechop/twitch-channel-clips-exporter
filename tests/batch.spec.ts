@@ -498,6 +498,7 @@ test('shows browser-specific guidance or handles picker dismissal, denial, colli
     )
   })
   expect(preserved).toBe(true)
+  await expect(page.locator('.session-notice')).toContainText('Files saved and verified')
   await capture(page, 'verified')
 })
 
@@ -647,6 +648,50 @@ async function events(page: Page, ...names: string[]) {
 async function protectedTab(page: Page) {
   return page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
 }
+
+for (const folder of [false, true]) {
+  test(
+    'discarding a canceled export clears its notice in ' +
+      (folder ? 'folder' : 'browser') +
+      ' mode',
+    async ({ page }) => {
+      if (folder) await mockFolder(page)
+      await fixture(page, 2)
+      await button(page, 'Landscape').click()
+      await button(page, 'Review export').click()
+      if (folder) await button(page, 'Choose folder').click()
+      const transfer = await holdMedia(page)
+      await button(page, 'Download 2 files').click()
+      await transfer.active
+      try {
+        await button(page, 'Cancel').click()
+        await button(page, 'Cancel export').click()
+        const notice = page.locator('.session-notice')
+        await expect(notice).toContainText('Canceled. You can continue in this tab.')
+        await button(page, 'Back to library').click()
+        await button(page, 'Keep progress').click()
+        await expect(notice).toContainText('You can continue in this tab.')
+        await expect(button(page, 'Download 2 remaining files')).toBeEnabled()
+        await button(page, 'Back to library').click()
+        await button(page, 'Return to library').click()
+        await expect(button(page, 'Review export')).toBeFocused()
+        await expect(notice).toHaveCount(0, { timeout: 1000 })
+        await button(page, 'Review export').click()
+        await expect(button(page, 'Download 2 files')).toBeEnabled()
+        await expect(notice).toHaveCount(0)
+      } finally {
+        transfer.release()
+      }
+      await button(page, 'Session activity').click()
+      await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
+        'Export was canceled.',
+      ])
+      await page.keyboard.press('Escape')
+      await expect(button(page, 'Session activity')).toBeFocused()
+      await expect(page.locator('.session-notice')).toHaveCount(0)
+    },
+  )
+}
 test('holds scheduling during confirmation, pauses at 14 and continues only 21 canceled files', async ({
   page,
 }) => {
@@ -677,6 +722,7 @@ test('holds scheduling during confirmation, pauses at 14 and continues only 21 c
   await button(page, 'Cancel export').click()
   await expect(page.getByText('Export canceled')).toBeVisible()
   await expect(page.locator('.status.Canceled')).toHaveCount(21)
+  await expect(page.locator('.session-notice')).toContainText('Canceled.')
   await captureRecovery(page, 'canceled')
   await button(page, 'Back to library').click()
   await captureRecovery(page, 'return')
@@ -719,6 +765,7 @@ test('browser directory verification stages results, retries just three missing 
   }
   await select('Verify folder')
   await expect(page.locator('.status.Missing')).toHaveCount(3)
+  await expect(page.locator('.session-notice')).toContainText('missing')
   await expect(page.locator('.status.Verified')).toHaveCount(32)
   await captureRecovery(page, 'missing')
   await page.getByLabel('Filter by status').selectOption({ label: 'Missing' })
@@ -787,9 +834,11 @@ for (const action of ['automatic', 'pause', 'cancel', 'signout', 'leave', 'expir
       await button(page, 'Stop and sign out').click()
     }
     if (action === 'leave') {
+      await expect(page.locator('.session-notice')).toContainText('Connection interrupted.')
       await button(page, 'Back to library').click()
       await button(page, 'Return to library').click()
       await expect(button(page, 'Review export')).toBeFocused()
+      await expect(page.locator('.session-notice')).toContainText('Connection interrupted.')
     }
     if (action === 'expiry') {
       await page.clock.fastForward(86401000)
@@ -861,7 +910,9 @@ test('stops on full disk, requires access and explicit continuation and rechecks
   await expect(button(page, 'Check folder access')).toBeEnabled()
   await expect(page.locator('.status.Verified')).toHaveCount(1)
   await captureRecovery(page, 'destination')
+  await expect(page.locator('.session-notice')).toContainText('free space')
   await button(page, 'Check folder access').click()
+  await expect(page.locator('.session-notice')).toContainText('access restored')
   await events(page, 'online', 'focus')
   expect(requests).toHaveLength(2)
   await button(page, 'Download 3 remaining files').click()
@@ -878,8 +929,10 @@ test('retries one failed portrait without repeating its landscape sibling', asyn
   await button(page, 'Review export').click()
   await button(page, 'Download 2 files').click()
   await expect(page.getByLabel('Portrait · Failed')).toBeVisible()
+  await expect(page.locator('.session-notice')).toContainText('transfers failed')
   await page.getByRole('button', { name: /Retry portrait/ }).click()
   await expect(page.locator('.status.Sent')).toHaveCount(2)
+  await expect(page.locator('.session-notice')).toContainText('Retry sent to browser')
   expect(requests).toEqual(['/clip-0000', '/tall-clip-0000'])
   await expect(page.getByText('2 of 2 files sent to browser')).toBeVisible()
 })

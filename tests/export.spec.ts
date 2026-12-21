@@ -189,6 +189,8 @@ for (const change of ['unavailable', 'omitted clip', 'omitted format'] as const)
   })
 test('guards an unverified receipt on Back to library', async ({ page }) => {
   await requestFile(page)
+  const notice = page.locator('.session-notice')
+  await expect(notice).toContainText('Sent to browser.')
   const back = page.getByRole('button', { name: 'Back to library' })
   await back.click()
   await page.getByRole('button', { name: 'Keep progress' }).click()
@@ -197,6 +199,9 @@ test('guards an unverified receipt on Back to library', async ({ page }) => {
   await back.click()
   await page.getByRole('button', { name: 'Return to library' }).click()
   await expect(page.getByLabel('Select clip')).toBeChecked()
+  await expect(notice).toHaveCount(0, { timeout: 1000 })
+  await page.getByRole('button', { name: 'Session activity' }).click()
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText(['Sent to browser.'])
 })
 
 test('warns near the session deadline while Twitch is unreachable', async ({ page }) => {
@@ -210,7 +215,11 @@ test('warns near the session deadline while Twitch is unreachable', async ({ pag
   await page.clock.fastForward('23:56:00')
   await expect(page.getByText(/Could not validate your session/)).toBeVisible()
   await expect(page.getByText(/session ends within five minutes/)).toBeVisible()
+  await page.getByRole('button', { name: 'Session activity' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Session ends within five minutes')
   await page.clock.fastForward('00:05:00')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.session-notice')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Back to start' })).toBeVisible()
 })
 
