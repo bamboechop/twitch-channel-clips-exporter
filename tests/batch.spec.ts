@@ -334,6 +334,66 @@ for (const response of ['null URL', 'omitted clip']) {
     },
   )
 }
+for (const count of [1, 2]) {
+  test(
+    'canceling a selective retry separates batch and overall progress — ' + count,
+    async ({ page }) => {
+      const { requests } = await verifiedFolder(page)
+      await recheckWithout(page, ...['Highlight.mp4', 'Highlight (1).mp4'].slice(0, count))
+      const held = await holdMedia(page, count)
+      await button(page, count === 1 ? 'Retry 1 missing file' : 'Retry 2 missing files').click()
+      await button(page, 'Retry downloads').click()
+      await held.active
+      const dialog = page.getByRole('dialog')
+      const card = page.locator('.guide-card')
+      const summary = (count === 1 ? '0 of 1 file' : '1 of 2 files') + ' processed in this batch'
+      await expect(card).toContainText(summary)
+      try {
+        await button(page, 'Cancel').click()
+        const progress = dialog.getByRole('progressbar')
+        await expect(progress).toHaveAttribute('value', String(count - 1))
+        await expect(progress).toHaveAttribute('max', String(count))
+        await expect(progress).toHaveAccessibleName('Current batch')
+        await expect(dialog).toContainText('This batch')
+        await expect(dialog).toContainText(count - 1 + ' of ' + count + ' processed')
+        await expect(dialog).toContainText('1 remaining')
+        await expect(dialog).toContainText('Overall')
+        await expect(dialog).toContainText('3 of 3 files saved')
+        await expect(dialog).toContainText(3 - count + ' verified')
+        await captureRecovery(page, 'retry-cancel-' + count)
+        await button(page, 'Cancel export').click()
+        await expect(page.getByRole('heading', { name: 'Export canceled' })).toBeVisible()
+      } finally {
+        held.release()
+      }
+      await expect(card.locator('.guide-summary')).toHaveText(summary)
+      await expect(card).toContainText('Overall')
+      await expect(card).toContainText('3 of 3 files saved')
+      await expect(card).toContainText(3 - count + ' verified')
+      await captureRecovery(page, 'retry-canceled-' + count)
+      await button(page, 'Back to library').click()
+      await expect(dialog.getByRole('progressbar')).toHaveAttribute('value', String(count - 1))
+      await expect(dialog).toContainText('1 remaining')
+      await button(page, 'Keep progress').click()
+      const next = await holdMedia(page)
+      await button(page, 'Download 1 remaining file').click()
+      await next.active
+      try {
+        await expect(card).toContainText('0 of 1 file processed in this batch')
+        await button(page, 'Sign out').click()
+        await expect(dialog.getByRole('progressbar')).toHaveAttribute('value', '0')
+        await expect(dialog.getByRole('progressbar')).toHaveAttribute('max', '1')
+        await expect(dialog).toContainText('3 of 3 files saved')
+        await button(page, 'Stay signed in').click()
+      } finally {
+        next.release()
+      }
+      await expect(page.getByRole('heading', { name: 'Files verified' })).toBeVisible()
+      await expect(page.locator('.status.Verified')).toHaveCount(3)
+      expect(requests.slice(3)).toEqual([...requests.slice(0, count), requests[count - 1]])
+    },
+  )
+}
 test('shows cumulative saved and verified counts during a second folder batch', async ({
   page,
   browserName,
@@ -670,6 +730,13 @@ test('browser directory verification stages results, retries just three missing 
   await button(page, 'Retry downloads').click()
   await pending.active
   await captureRecovery(page, 'retry')
+  await button(page, 'Cancel').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('0 of 3 processed')
+  await expect(dialog).toContainText('3 remaining')
+  await expect(dialog).toContainText('35 of 35 files sent to browser')
+  await expect(dialog).toContainText('32 verified')
+  await button(page, 'Keep downloading').click()
   pending.release()
   await expect(page.locator('.status.Sent')).toHaveCount(3)
   expect(requests.slice(35)).toEqual(requests.slice(32, 35))

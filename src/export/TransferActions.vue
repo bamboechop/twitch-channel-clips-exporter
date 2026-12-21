@@ -41,6 +41,7 @@ const {
   </p>
   <p
     v-if="
+      !v.additionalBatch &&
       ['canceled', 'blocked'].includes(v.phase) &&
       (v.failed || v.unresolved || v.verified || v.mismatched)
     "

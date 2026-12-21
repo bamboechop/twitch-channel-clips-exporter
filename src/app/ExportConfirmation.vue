@@ -64,9 +64,16 @@ const choice = computed(() => {
   <ConfirmDialog v-bind="choice" @dismiss="dismiss" @confirm="confirm">
     <template #icon><component :is="choice.icon" /></template>
     <div v-if="v.interrupted" class="stop-counts">
-      <progress :max="v.overall" :value="v.saved + v.sent" aria-label="Overall transfers" />
-      <span>{{ v.saved + v.sent }} {{ folderName ? 'saved' : 'sent to browser' }}</span>
+      <strong v-if="v.additionalBatch">This batch</strong>
+      <progress
+        :max="v.total"
+        :value="v.additionalBatch ? v.done : v.saved + v.sent"
+        :aria-label="v.additionalBatch ? 'Current batch' : 'Overall transfers'"
+      />
+      <span v-if="v.additionalBatch">{{ v.done }} of {{ v.total }} processed</span>
+      <span v-else>{{ v.saved + v.sent }} {{ folderName ? 'saved' : 'sent to browser' }}</span>
       <span>{{ v.remaining }} remaining</span>
+      <p v-if="v.additionalBatch">Overall · {{ v.overallTransfers }} · {{ v.verified }} verified</p>
     </div>
   </ConfirmDialog>
 </template>
@@ -82,8 +89,13 @@ const choice = computed(() => {
   color: var(--faint);
   margin: 18px auto;
 }
-progress {
+.stop-counts :is(strong, p, progress) {
   flex: 0 0 100%;
+}
+.stop-counts:has(strong) {
+  margin-block: 0;
+}
+progress {
   width: 100%;
   height: 8px;
   accent-color: var(--accent);

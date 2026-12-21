@@ -160,7 +160,7 @@ function picked(event: Event) {
             <template v-if="checking"
               >Checking video formats… {{ v.checked }} of {{ v.clips.length }}</template
             >
-            <template v-else-if="v.phase === 'canceled' || v.phase === 'blocked'"
+            <template v-else-if="!v.additionalBatch && ['canceled', 'blocked'].includes(v.phase)"
               >{{ v.sent + v.saved }} of {{ qty(v.overall) }}
               {{ folderName ? 'saved' : 'sent to browser' }}</template
             >
@@ -209,18 +209,9 @@ function picked(event: Event) {
               </p>
             </div>
           </template>
-          <div
-            v-if="
-              (downloading && v.additionalBatch && !['canceled', 'blocked'].includes(v.phase)) ||
-              verifying
-            "
-            class="guide-note"
-          >
+          <div v-if="(downloading && v.additionalBatch) || verifying" class="guide-note">
             <strong>Overall</strong>
-            <p>
-              {{ v.sent + v.saved }} of {{ qty(v.scheduled) }}
-              {{ folderName ? 'saved' : 'sent to browser' }}
-            </p>
+            <p>{{ v.overallTransfers }}</p>
             <p>{{ v.verified }} verified · {{ qty(v.failed, 'transfer') }} failed</p>
             <p v-if="v.mismatched">{{ qty(v.mismatched, 'verification issue') }}</p>
             <p v-if="v.unavailableScheduled">{{ qty(v.unavailableScheduled) }} now unavailable</p>

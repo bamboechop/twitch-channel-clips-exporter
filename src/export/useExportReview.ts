@@ -61,6 +61,7 @@ function present(engine: ExportReview) {
   ).size
   const checking = rows.filter((r) => r.statuses.includes('Checking')).length
   const receipts = jobs.filter((j) => j.receipt)
+  const scheduled = jobs.filter((j) => j.scheduled).length
   const sent = engine.direct ? [] : receipts
   const saved = engine.direct ? receipts.length : 0
   const verified = jobs.filter((j) => j.verification === 'Verified').length
@@ -101,7 +102,7 @@ function present(engine: ExportReview) {
     done: engine.done,
     total: engine.batch.length,
     additionalBatch: engine.additionalBatch,
-    scheduled: jobs.filter((j) => j.scheduled).length,
+    overallTransfers: `${receipts.length} of ${scheduled} ${scheduled === 1 ? 'file' : 'files'} ${engine.direct ? 'saved' : 'sent to browser'}`,
     unavailableScheduled: unavailable.filter((j) => j.scheduled).length,
     pendingVerification: engine.pendingVerification.length,
     checkedFiles: engine.checkedFiles,
