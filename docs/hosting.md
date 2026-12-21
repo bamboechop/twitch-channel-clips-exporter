@@ -1,0 +1,34 @@
+# Static HTTPS hosting contract
+
+Phase 5 prepares files for review. No production service or Twitch registration is assumed. The [nginx example](nginx.example.conf) is one implementation of this contract.
+
+## Registration and build
+
+1. Confirm the operator owns a [registered Twitch application](https://dev.twitch.tv/docs/authentication/register-app/) suitable for a public browser client. Configure the exact redirect URLs below for the corresponding public client IDs. Use a separate development registration if appropriate. Match scheme, host, port and path, without a trailing slash.
+   - Production uses `https://clips.bamboechop.at/auth/callback`.
+   - Local development uses `http://localhost:5173/auth/callback`.
+2. Build from a clean checkout with Node 24, `npm ci`, the production public ID in `VITE_TWITCH_CLIENT_ID` and `npm run build`. Vite substitutes this ID at build time. Never supply a client secret, token, signed link or private setting. Do not publish a synthetic test build. Inspect the output and serve only `dist/` at the site root.
+3. The app uses the [PKCE authorization code flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/) with S256 and one [scope](https://dev.twitch.tv/docs/authentication/scopes/), `channel:manage:clips`. This also allows creating clips from VODs. The app never calls that operation. It uses [Get Clips Download](https://dev.twitch.tv/docs/api/reference/clips/#get-clips-download) for the signed-in broadcaster, [validates tokens](https://dev.twitch.tv/docs/authentication/validate-tokens/) at sign-in and hourly, and checks overdue sessions on wake. Refresh does not extend the local 24-hour limit.
+
+## Delivery and security
+
+- Serve `/`, `/index.html` and exactly `/auth/callback` from the same built HTML, with HTTP 200 and `Cache-Control: no-store`. Keep the original callback URL intact through delivery. The app reads the parameters once and replaces the history entry with `/` before token exchange. Avoid redirects and injected scripts. A failed script load can leave the query visible. Do not share that URL.
+- Use real MIME types. Return 404 for nonexistent files, including under `/assets/`, without a fallback to the app. Cache successful fingerprinted JS, CSS and SVG for one year as immutable. Revalidate the unversioned icon. Retain previous hashed assets during a rollout so open tabs can finish loading.
+- Supply a valid certificate and full chain. Reject plain HTTP callbacks without forwarding their query. Enable HSTS only after verifying HTTPS for this hostname. Send the security headers from the example even on errors. Keep the [nginx header inheritance rules](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header) in mind when adding locations.
+- The example denies framing of this app, MIME sniffing, plugins, form posts, base URL changes and third-party scripts. Inline styles support Vue’s dynamic progress, filmstrip and thumbnail positions. The app fetches videos as bytes and hands off local blob links. No third-party script or media player runs in the parent document. Restrict network and thumbnail access to Twitch and delivery domains. Twitch may change CDN hosts or redirects. Verify both formats live before adding any necessary origins.
+- Allow the official `clips.twitch.tv` frame. The page uses no referrer by default. The iframe requests origin only and supplies the actual hostname as `parent`. Keep [Twitch’s player](https://dev.twitch.tv/docs/embed/video-and-clips/) unobstructed with fullscreen available. Avoid cross-origin isolation or sandbox policies that break embedding, OAuth navigation or downloads.
+- Exclude queries and request lines from **every layer**, including HTTP listeners, TLS termination, default virtual hosts, proxies, CDN, WAF, monitoring, error pages, diagnostics and backups. Standard nginx errors can include the whole request even when the access format omits arguments. The dedicated example disables access logging and discards virtual-host errors, sacrificing diagnostics. Errors before host selection can still reach global logs. Supply equivalent protections there. Keep debug and request tracing off. Use synthetic markers to test success, denial, missing files and failure paths before a real login.
+
+## Checks and boundaries
+
+The example belongs inside an nginx `http` block with `mime.types` loaded. Adapt certificate paths and root. Check syntax with `nginx -t`. Test with a dummy ID and synthetic queries in isolation. Compare the body of the callback with `index.html`, verify cache and security headers for HTML and assets, and check 404s and log sinks. A Vite preview alone does not test this configuration.
+
+A local Windows nginx 1.31.11 check used loopback HTTPS, a disposable self-signed certificate, the built directory and the Windows null device in place of `/dev/null`. The app shell, callback, icon, hashed files, 404s, cache headers and security headers passed. No synthetic callback marker was found in the local nginx log files. Chromium and Firefox completed mocked authorization, thumbnail, iframe and media requests with CSP enforced. This leaves real certificates, production infrastructure, actual CDN hosts, CORS, player behavior, native downloads and end-to-end log handling for [acceptance](phase-5-acceptance.md).
+
+## Privacy review before public use
+
+The [Twitch Developer Services Agreement](https://legal.twitch.com/en/legal/developer-agreement/) calls for clear identity, contact and permission disclosures, accessible privacy information, appropriate authorization, content rights, attribution, data minimization and deletion handling. Review its current text and applicable law with the operator. This engineering checklist does not establish legal compliance.
+
+- Complete the in-app notice with operator identity, contact and a request/deletion process. Confirm who handles revocation, scope reductions and Twitch or user deletion requests, including any downstream copies. The app discards authenticated state on confirmed loss of access. It cannot remove a broadcaster’s downloaded copies.
+- Identify hosting providers, regions, recipients, logged fields, purposes, retention, deletion and backup practices. Determine applicable legal bases, user rights and any required notices or consent for local storage, international transfers and on-demand Twitch embeds. Review [Twitch’s privacy notice](https://legal.twitch.com/en/legal/privacy-notice/) and [embed requirements](https://dev.twitch.tv/docs/embed/).
+- Confirm rights to retain each exported recording, including third-party content. Review restrictions on caching, redistribution, deleted content and ongoing access. Availability through an API does not establish permission to reuse a video. The app’s session timeout does not determine rights to keep an MP4.
