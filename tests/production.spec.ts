@@ -98,7 +98,9 @@ if (process.env.PLAYWRIGHT_PRODUCTION === '1') {
     await page.goto(site + '/?secret=query#fragment', { referer: 'https://example.org/private' })
     await privacy(page)
     expect(stats).toHaveLength(1)
-    expect(stats[0].url()).toBe(insights + '/api/send')
+    const collector = insights + '/insight'
+    expect(stats[0].url()).toBe(collector)
+    expect(csp.split(/[;\s]+/).filter((source) => source.startsWith(insights))).toEqual([collector])
     expect(stats[0].method()).toBe('POST')
     expect(stats[0].headers().referer).toBeUndefined()
     expect(stats[0].postDataJSON()).toEqual({

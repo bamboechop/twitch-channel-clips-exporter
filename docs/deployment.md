@@ -146,7 +146,7 @@ asset=$(grep -oE '/assets/[A-Za-z0-9._-]+\.js' "$SITE/current/index.html" | head
 test -n "$asset"
 curl -fsSI "$ORIGIN$asset"
 curl -fsS "$ORIGIN$asset" | cmp - "$SITE/shared$asset"
-curl -sSi -X OPTIONS https://insights.bamboechop.at/api/send \
+curl -sSi -X OPTIONS https://insights.bamboechop.at/insight \
   -H "Origin: $ORIGIN" -H 'Access-Control-Request-Method: POST' \
   -H 'Access-Control-Request-Headers: content-type'
 ```

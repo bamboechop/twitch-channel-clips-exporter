@@ -15,7 +15,7 @@ export async function countPageview() {
     return
 
   try {
-    await fetch('https://insights.bamboechop.at/api/send', {
+    await fetch('https://insights.bamboechop.at/insight', {
       method: 'POST',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',

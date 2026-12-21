@@ -42,7 +42,7 @@ it.each([
 it('only sends the fixed pageview once, without credentials or a referrer', async () => {
   const { countPageview } = await import('./analytics')
   await Promise.all([countPageview(), countPageview()])
-  expect(send).toHaveBeenCalledExactlyOnceWith('https://insights.bamboechop.at/api/send', {
+  expect(send).toHaveBeenCalledExactlyOnceWith('https://insights.bamboechop.at/insight', {
     method: 'POST',
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
