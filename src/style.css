@@ -1,0 +1,273 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+  font:
+    16px/1.5 'Segoe UI',
+    sans-serif;
+  background: #101014;
+  color: #f5f4fa;
+  --line: #313139;
+  --soft: #aaa9b7;
+  --lav: #b99aff;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 0%, #20193277, transparent 65%);
+}
+.wrap {
+  width: min(1060px, 93%);
+  margin: auto;
+}
+header {
+  background: #121216;
+  border-bottom: 1px solid var(--line);
+  padding: 17px 0;
+}
+.logo,
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+.logo {
+  background: #8751ed;
+  width: 37px;
+  height: 37px;
+}
+.badge {
+  font-size: 13px;
+  border: 1px solid #474051;
+  padding: 3px 12px;
+  color: #cbb6ed;
+}
+main.wrap {
+  padding: 42px 0 25px;
+}
+.intro {
+  max-width: 496px;
+  margin: 3vh auto;
+}
+.accent {
+  font: bold 12px monospace;
+  letter-spacing: 1.55px;
+  color: var(--lav);
+}
+.dot {
+  height: 8px;
+  width: 8px;
+  background: #b489ff;
+  border-radius: 50%;
+}
+h1,
+h2 {
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+}
+h1 {
+  font-size: clamp(42px, 8vw, 64px);
+}
+h1 span,
+small {
+  color: var(--lav);
+}
+h2 {
+  font-size: 38px;
+  margin: 16px 0 28px;
+}
+p,
+details,
+footer,
+.row span {
+  color: var(--soft);
+  font-size: 14px;
+}
+.lead {
+  margin: 19px 0 28px;
+  font-size: 18px;
+}
+.card,
+.list,
+.notice {
+  border: 1px solid var(--line);
+  background: #1b1b22;
+  border-radius: 16px;
+  margin: 18px 0;
+}
+.card {
+  padding: 24px;
+}
+.destination {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #14141b;
+  overflow-wrap: anywhere;
+}
+.destination h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+.destination svg,
+.destination summary {
+  color: var(--lav);
+}
+.destination p,
+.destination summary {
+  margin-top: 8px;
+}
+.destination ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+  max-width: 80ch;
+}
+.destination li {
+  margin-top: 8px;
+}
+.destination strong {
+  color: #f5f4fa;
+}
+.card p,
+.card button,
+details p {
+  margin-top: 14px;
+}
+label {
+  font-weight: 550;
+  font-size: 14px;
+}
+input:not([type='checkbox']),
+select,
+button {
+  padding: 0 14px;
+  min-height: 43px;
+  background: #272731;
+  border: 1px solid #393944;
+  border-radius: 9px;
+  font:
+    500 14px 'Segoe UI',
+    sans-serif;
+}
+input:not([type='checkbox']) {
+  background: #111117;
+  width: 100%;
+  margin-top: 8px;
+  font-weight: 400;
+}
+input[type='checkbox'] {
+  accent-color: #9660f8;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+button,
+.actions,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+button {
+  justify-content: center;
+  font-weight: 600;
+}
+button,
+summary,
+select,
+.link,
+.list label {
+  cursor: pointer;
+}
+button:hover {
+  background: #353543;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.primary {
+  background: #8549eb;
+  border-color: #9458fa;
+  color: white;
+}
+.primary:hover {
+  background: #975eff;
+}
+button svg,
+p svg {
+  width: 17px;
+  height: 17px;
+}
+.actions {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.bar {
+  margin-top: 20px;
+  align-items: center;
+}
+.bar strong {
+  margin-right: auto;
+}
+.row {
+  padding: 14px 18px;
+  font-weight: 400;
+  gap: 18px;
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+.row img {
+  border-radius: 6px;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.row:hover {
+  background: #ffffff05;
+}
+.row .grow {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+a,
+.link {
+  color: var(--lav);
+  font-size: 13px;
+  text-decoration: underline;
+  margin-right: 8px;
+}
+.notice {
+  position: sticky;
+  bottom: 15px;
+  padding: 14px 20px;
+  background: #2c2544;
+  box-shadow: 0 6px 12px #0005;
+}
+.warn {
+  color: #ffb095;
+}
+footer {
+  text-align: center;
+  margin-top: 45px;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .row img {
+    display: none;
+  }
+  .row {
+    gap: 10px;
+  }
+  .card {
+    padding: 16px;
+  }
+  details button {
+    font-size: 12px;
+  }
+}
