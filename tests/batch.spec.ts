@@ -414,3 +414,329 @@ test('expiry ends an in-flight batch before any handoff or subsequent request', 
   expect(attempts).toBe(1)
   expect(names).toHaveLength(0)
 })
+
+async function captureRecovery(page: Page, name: string) {
+  if (!process.env.CAPTURE_RECOVERY || test.info().project.name !== 'Chromium') return
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await page.mouse.move(1, 1)
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 960 })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0)
+    await page.screenshot({
+      path: 'test-results/phase4/' + name + '-' + width + '.png',
+      animations: 'disabled',
+    })
+  }
+}
+async function holdMedia(page: Page, n = 1) {
+  let release!: () => void, started!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const active = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  await page.route(
+    'https://media.example/**',
+    async (route) => {
+      if (--n === 0) {
+        started()
+        await wait
+      }
+      await route.fallback()
+    },
+    { times: n },
+  )
+  return { active, release }
+}
+async function events(page: Page, ...names: string[]) {
+  await page.evaluate((names) => {
+    for (const name of names) window.dispatchEvent(new Event(name))
+  }, names)
+}
+async function protectedTab(page: Page) {
+  return page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+}
+test('holds scheduling during confirmation, pauses at 14 and continues only 21 canceled files', async ({
+  page,
+}) => {
+  test.setTimeout(80000)
+  const { requests, names } = await fixture(page, 23)
+  const media = await holdMedia(page, 14)
+  await button(page, 'Review export').click()
+  await button(page, 'Download 35 files').click()
+  await media.active
+  expect(await protectedTab(page)).toBe(true)
+  await button(page, 'Cancel').click()
+  await expect(button(page, 'Keep downloading')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await button(page, 'Pause').click()
+  await expect(page.getByText('Pausing export')).toBeVisible()
+  media.release()
+  await expect(page.getByText('Export paused')).toBeVisible()
+  await captureRecovery(page, 'paused')
+  await button(page, 'Cancel').click()
+  await expect(button(page, 'Stay paused')).toBeFocused()
+  await expect(page.getByRole('dialog')).toContainText('21 remaining')
+  await captureRecovery(page, 'cancel')
+  await button(page, 'Stay paused').click()
+  await events(page, 'online', 'focus')
+  expect(requests.length).toBe(14)
+  await button(page, 'Cancel').click()
+  await button(page, 'Cancel export').click()
+  await expect(page.getByText('Export canceled')).toBeVisible()
+  await expect(page.locator('.status.Canceled')).toHaveCount(21)
+  await captureRecovery(page, 'canceled')
+  await button(page, 'Back to library').click()
+  await captureRecovery(page, 'return')
+  await button(page, 'Keep progress').click()
+  await expect(button(page, 'Back to library')).toBeFocused()
+  const next = await holdMedia(page)
+  await button(page, 'Download 21 remaining files').dblclick()
+  await next.active
+  await captureRecovery(page, 'continued')
+  await button(page, 'Sign out').click()
+  await captureRecovery(page, 'signout')
+  await button(page, 'Stay signed in').click()
+  await expect(button(page, 'Sign out')).toBeFocused()
+  next.release()
+  await expect(page.locator('.status.Sent')).toHaveCount(35, { timeout: 30000 })
+  await expect.poll(() => names.length).toBe(35)
+  expect(new Set(requests).size).toBe(35)
+  expect(requests).toHaveLength(35)
+})
+test('browser directory verification stages results, retries just three missing orientations and rechecks all 35', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000)
+  const { mkdir, writeFile } = await import('node:fs/promises')
+  const folder = info.outputPath('fixture')
+  await mkdir(folder, { recursive: true })
+  const { requests } = await fixture(page, 23)
+  await button(page, 'Review export').click()
+  await button(page, 'Download 35 files').click()
+  await expect(page.locator('.status.Sent')).toHaveCount(35, { timeout: 40000 })
+  const finished = page.getByLabel('Browser downloads have finished')
+  await expect(button(page, 'Verify folder')).toBeDisabled()
+  await finished.check()
+  const add = async (n: number) => writeFile(folder + '/renamed (' + n + ').mp4', media)
+  for (let i = 0; i < 32; i++) await add(i)
+  const select = async (name: string) => {
+    const pending = page.waitForEvent('filechooser')
+    await button(page, name).click()
+    await (await pending).setFiles(folder)
+  }
+  await select('Verify folder')
+  await expect(page.locator('.status.Missing')).toHaveCount(3)
+  await expect(page.locator('.status.Verified')).toHaveCount(32)
+  await captureRecovery(page, 'missing')
+  await page.getByLabel('Filter by status').selectOption({ label: 'Missing' })
+  await expect(page.locator('.clip-list .item').first()).toContainText('Missing')
+  await page.getByLabel('Filter by status').selectOption('all')
+  const pending = await holdMedia(page)
+  await button(page, 'Retry 3 missing files').click()
+  await expect(page.getByRole('dialog')).toContainText('correct folder')
+  await button(page, 'Retry downloads').click()
+  await pending.active
+  await captureRecovery(page, 'retry')
+  pending.release()
+  await expect(page.locator('.status.Sent')).toHaveCount(3)
+  expect(requests.slice(35)).toEqual(requests.slice(32, 35))
+  await expect(finished).not.toBeChecked()
+  for (let i = 32; i < 35; i++) await add(i)
+  await finished.check()
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer
+    File.prototype.arrayBuffer = async function () {
+      File.prototype.arrayBuffer = read
+      await new Promise((resolve) => window.addEventListener('read', resolve, { once: true }))
+      return read.call(this)
+    }
+  })
+  await select('Recheck folder')
+  await expect(button(page, 'Stop checking')).toBeVisible()
+  await captureRecovery(page, 'checking')
+  await button(page, 'Stop checking').click()
+  await events(page, 'read')
+  await expect(page.locator('.status.Verified')).toHaveCount(32)
+  await finished.check()
+  await select('Recheck folder')
+  await expect(page.locator('.status.Verified')).toHaveCount(35)
+  await expect(page.getByText('35 of 35 files sent to browser')).toBeVisible()
+  await captureRecovery(page, 'verified')
+  expect(await protectedTab(page)).toBe(false)
+  expect(requests).toHaveLength(38)
+})
+
+for (const action of ['automatic', 'pause', 'cancel', 'signout', 'leave', 'expiry']) {
+  test('offline interruption with ' + action, async ({ page }) => {
+    if (action === 'expiry') await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+    const { requests } = await fixture(page, 2)
+    const media = await holdMedia(page)
+    await button(page, 'Review export').click()
+    await button(page, 'Download 4 files').click()
+    await media.active
+    await events(page, 'offline')
+    await expect(page.getByRole('heading', { name: 'Connection lost' })).toBeVisible()
+    if (action === 'automatic') await captureRecovery(page, 'offline')
+    if (action === 'pause') await button(page, 'Pause').click()
+    if (action === 'cancel') {
+      await button(page, 'Cancel').click()
+      await button(page, 'Cancel export').click()
+    }
+    if (action === 'signout') {
+      await button(page, 'Sign out').click()
+      await button(page, 'Stop and sign out').click()
+    }
+    if (action === 'leave') {
+      await button(page, 'Back to library').click()
+      await button(page, 'Return to library').click()
+      await expect(button(page, 'Review export')).toBeFocused()
+    }
+    if (action === 'expiry') {
+      await page.clock.fastForward(86401000)
+      await expect(page.getByText(/24-hour session ended/)).toBeVisible()
+    }
+    media.release()
+    await events(page, 'online', 'online', 'focus')
+    if (action === 'automatic' || action === 'pause') {
+      if (action === 'pause') {
+        await expect(button(page, 'Resume')).toBeEnabled()
+        await button(page, 'Resume').dblclick()
+      }
+      await expect(page.locator('.status.Sent')).toHaveCount(4)
+      expect(requests.slice(1)).toHaveLength(4)
+      expect(new Set(requests.slice(1)).size).toBe(4)
+    } else {
+      if (action === 'cancel')
+        await expect(button(page, 'Download 4 remaining files')).toBeEnabled()
+      else expect(await protectedTab(page)).toBe(false)
+      await expect.poll(() => requests.length).toBe(1)
+      await expect(page.locator('.status.Sent')).toHaveCount(0)
+    }
+  })
+}
+test('stops on full disk, requires access and explicit continuation and rechecks the original folder', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const files = new Map<string, File>()
+    let full = true
+    const folder = {
+      name: 'Highlights',
+      async requestPermission() {
+        full = false
+        return 'granted'
+      },
+      async *values() {
+        for (const file of files.values()) yield { kind: 'file', getFile: async () => file }
+      },
+      async getFileHandle(name: string, options?: { create: boolean }) {
+        if (!files.has(name)) {
+          if (!options?.create) throw new DOMException('Missing', 'NotFoundError')
+          files.set(name, new File([], name))
+        }
+        return {
+          getFile: async () => files.get(name),
+          createWritable: async () => {
+            let data: Blob
+            return {
+              async write(blob: Blob) {
+                if (full && files.size === 2) throw new DOMException('Full', 'QuotaExceededError')
+                data = blob
+              },
+              async close() {
+                files.set(name, new File([data], name))
+              },
+              async abort() {},
+            }
+          },
+        }
+      },
+    }
+    Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder })
+  })
+  const { requests, names } = await fixture(page, 2)
+  await button(page, 'Review export').click()
+  await button(page, 'Choose folder').click()
+  await button(page, 'Download 4 files').click()
+  await expect(button(page, 'Check folder access')).toBeEnabled()
+  await expect(page.locator('.status.Verified')).toHaveCount(1)
+  await captureRecovery(page, 'destination')
+  await button(page, 'Check folder access').click()
+  await events(page, 'online', 'focus')
+  expect(requests).toHaveLength(2)
+  await button(page, 'Download 3 remaining files').click()
+  await expect(page.locator('.status.Verified')).toHaveCount(4)
+  await button(page, 'Recheck folder').click()
+  await expect(page.locator('.status.Verified')).toHaveCount(4)
+  expect(requests.slice(2)).not.toContain(requests[0])
+  expect(requests).toHaveLength(5)
+  expect(names).toHaveLength(0)
+})
+test('retries one failed portrait without repeating its landscape sibling', async ({ page }) => {
+  const { requests } = await fixture(page, 1)
+  await page.route('https://media.example/tall-*', (r) => r.fulfill({ status: 400 }), { times: 1 })
+  await button(page, 'Review export').click()
+  await button(page, 'Download 2 files').click()
+  await expect(page.getByLabel('Portrait · Failed')).toBeVisible()
+  await page.getByRole('button', { name: /Retry portrait/ }).click()
+  await expect(page.locator('.status.Sent')).toHaveCount(2)
+  expect(requests).toEqual(['/clip-0000', '/tall-clip-0000'])
+  await expect(page.getByText('2 of 2 files sent to browser')).toBeVisible()
+})
+
+test('updates a live cancel dialog after handoff and never schedules through it', async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, 2)
+  const media = await holdMedia(page)
+  await button(page, 'Review export').click()
+  await button(page, 'Download 4 files').click()
+  await media.active
+  await button(page, 'Cancel').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('4 remaining')
+  media.release()
+  await expect(dialog).toContainText('1 sent to browser')
+  await expect(dialog).toContainText('3 remaining')
+  await button(page, 'Cancel export').click()
+  await expect(button(page, 'Download 3 remaining files')).toBeEnabled()
+  expect(requests).toHaveLength(1)
+})
+test('late revocation ends a manually paused reconnect without resurrecting progress', async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, 1)
+  const media = await holdMedia(page)
+  await button(page, 'Review export').click()
+  await button(page, 'Download 2 files').click()
+  await media.active
+  await events(page, 'offline')
+  media.release()
+  await expect(page.getByRole('heading', { name: 'Connection lost' })).toBeVisible()
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let validations = 0
+  await page.route('https://id.twitch.tv/oauth2/validate', async (route) => {
+    validations++
+    await wait
+    await route.fulfill({ status: 401 })
+  })
+  await events(page, 'online', 'online', 'focus')
+  await expect.poll(() => validations).toBe(1)
+  await button(page, 'Pause').click()
+  await expect(button(page, 'Resume')).toBeEnabled()
+  release()
+  await expect(page.getByText('Twitch authorization ended. Sign in again.')).toBeVisible()
+  expect(await protectedTab(page)).toBe(false)
+  expect(requests).toHaveLength(1)
+})
