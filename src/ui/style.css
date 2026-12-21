@@ -1,0 +1,235 @@
+@import 'tailwindcss/utilities';
+@import './tokens.css';
+@import './fan.css';
+@import './landing.css';
+@import './states.css';
+.container {
+  width: 92%;
+  max-width: 1450px;
+  margin: auto;
+}
+.top {
+  background: #151519;
+  border-bottom: 1px solid #292930;
+}
+.top .container,
+.wordmark,
+.clip-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.top .container {
+  height: 70px;
+  justify-content: space-between;
+}
+.wordmark {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.55px;
+}
+.app svg:not(.signal) {
+  width: 18px;
+  height: 18px;
+}
+.scene {
+  height: auto;
+  aspect-ratio: 16/9;
+}
+.workspace {
+  padding-block: 36px;
+}
+.workspace h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  letter-spacing: -0.04em;
+}
+.muted,
+.clip-row small,
+.summary p {
+  color: var(--faint);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  gap: 24px;
+  margin-top: 22px;
+  align-items: start;
+}
+.panel {
+  padding: 20px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  min-width: 0;
+}
+.clip-row {
+  min-height: 84px;
+  overflow-wrap: anywhere;
+}
+.thumbnail {
+  width: min(28%, 148px);
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.clip-row small,
+.summary select,
+.summary input[type='file'] {
+  display: block;
+  margin-top: 6px;
+}
+.summary {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.summary select {
+  width: 100%;
+  padding: 8px;
+  background: #23232b;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+input {
+  accent-color: var(--bright);
+}
+.summary input[type='file'] {
+  max-width: 100%;
+}
+.skeleton {
+  background: #30303a;
+  border-radius: 5px;
+}
+.line {
+  height: 1.2em;
+  width: 40%;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #000a;
+}
+.help.app {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(90vw, 440px);
+  padding: 24px;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.help p {
+  margin: 12px 0 20px;
+}
+@media (max-width: 700px) {
+  .top .container {
+    height: 58px;
+  }
+  .container {
+    width: 94%;
+  }
+  .wordmark {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .summary {
+    grid-row: 1;
+  }
+  .welcome-links strong {
+    max-width: 16vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wordmark img {
+    width: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.checkbox-skeleton {
+  width: 16px;
+  height: 16px;
+  margin: 3px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #6139a0;
+  color: white;
+}
+@media (max-width: 640px) {
+  .welcome-links .avatar {
+    display: none;
+  }
+}
+.choices {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.choices label,
+.format {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 9px 10px;
+  background: #202027;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.choices .chosen,
+.format:has(:checked) {
+  background: #30233f;
+  border-color: #8055b8;
+}
+.choices input,
+.format input {
+  margin: 0;
+}
+.review-thumb {
+  display: block;
+  width: min(42%, 145px);
+  aspect-ratio: 16/9;
+  border-radius: 8px;
+  object-fit: cover;
+  margin: 4px auto 0;
+}
+.check-status {
+  min-height: 84px;
+  display: grid;
+  align-content: center;
+}
+@media (max-width: 700px) {
+  .choices {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .choices label {
+    justify-content: center;
+    text-align: center;
+    padding: 8px 2px;
+    font-size: 12px;
+  }
+  .choices input {
+    position: absolute;
+    opacity: 0;
+  }
+  .choices label:focus-within {
+    outline: 2px solid var(--accent);
+  }
+}
