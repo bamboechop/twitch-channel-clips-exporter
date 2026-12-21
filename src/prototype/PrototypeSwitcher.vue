@@ -4,11 +4,13 @@ import { ChevronLeft, ChevronRight, RotateCcw } from '@lucide/vue'
 import { layouts, stages } from './fixtures'
 const props = defineProps<{ variant: number; stage: number }>()
 const emit = defineEmits<{ layout: [number]; scene: [number]; reset: [] }>()
+function jump(event: Event) {
+  const menu = event.target as HTMLSelectElement
+  emit('scene', Number(menu.value))
+  menu.blur()
+}
 function cycle(delta: number) {
   const index = (props.variant + delta + layouts.length) % layouts.length
-  const url = new URL(location.href)
-  url.searchParams.set('variant', 'ABC'[index])
-  history.replaceState(null, '', url)
   emit('layout', index)
 }
 function key(e: KeyboardEvent) {
@@ -37,7 +39,7 @@ onUnmounted(() => window.removeEventListener('keydown', key))
     <select
       aria-label="Jump to sample screen"
       :value="stage"
-      @change="emit('scene', Number(($event.target as HTMLSelectElement).value))"
+      @change="jump"
     >
       <option v-for="(label, i) in stages" :key="label" :value="i">{{ label }}</option>
     </select>
