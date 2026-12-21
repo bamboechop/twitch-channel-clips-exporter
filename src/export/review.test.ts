@@ -271,6 +271,58 @@ function folderRun(run = setup(3)) {
   const ready = vi.spyOn(run.session, 'ready')
   return { ...run, folder, read, ready }
 }
+it.each(['initial', 'retry', 'continuation'])(
+  'automatically verifies once when paused during the final transfer (%s batch)',
+  async (kind) => {
+    const { engine, folder, fetch, read } = folderRun()
+    await engine.check()
+    if (kind === 'retry') {
+      await engine.send(folder)
+      await engine.verifyFolder(
+        engine.jobs.slice(1).map((j) => new File(['0000ftypdata'], j.receipt!.filename)),
+      )
+      expect(engine.jobs[0].verification).toBe('Missing')
+      read.mockClear()
+    }
+    if (kind === 'continuation') {
+      fetch.mockImplementationOnce(async () => {
+        engine.cancel()
+        return media()
+      })
+      await engine.send(folder)
+      expect(engine.phase).toBe('canceled')
+    }
+    fetch.mockClear()
+    const count = kind === 'retry' ? 1 : 3
+    fetch.mockImplementation(async () => {
+      if (fetch.mock.calls.length === count) engine.pause()
+      return media()
+    })
+    if (kind === 'retry') await engine.retry()
+    else if (kind === 'continuation') await engine.continueRemaining()
+    else await engine.send(folder)
+    expect(engine.phase).toBe('results')
+    expect(engine.jobs.map((j) => j.verification)).toEqual(['Verified', 'Verified', 'Verified'])
+    expect(fetch).toHaveBeenCalledTimes(count)
+    expect(read).toHaveBeenCalledTimes(count)
+  },
+)
+it('holds the final transfer and verification when paused on the penultimate file', async () => {
+  const { engine, folder, fetch, read } = folderRun()
+  await engine.check()
+  fetch.mockResolvedValueOnce(media()).mockImplementationOnce(async () => {
+    engine.pause()
+    return media()
+  })
+  await engine.send(folder)
+  expect(engine.phase).toBe('paused')
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(read).not.toHaveBeenCalled()
+  await engine.resume()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(read).toHaveBeenCalledTimes(3)
+  expect(engine.pendingVerification).toHaveLength(0)
+})
 it('keeps verified saves intact when a sibling check discovers another orientation', async () => {
   const { engine, lookup, fetch, save, read, folder } = folderRun(setup(1, 'both'))
   const clip_id = clip(0).id

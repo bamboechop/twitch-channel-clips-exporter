@@ -217,9 +217,13 @@ export class ExportReview {
     this.transition('offline')
   }
   // A dialog suspends scheduling, never the commit of a file already in flight.
-  private async schedule(signal: AbortSignal) {
+  private async waitForConfirmation(signal: AbortSignal) {
     while (this.#hold && !signal.aborted) await this.#hold.wait
     this.guard()
+    signal.throwIfAborted()
+  }
+  private async schedule(signal: AbortSignal) {
+    await this.waitForConfirmation(signal)
     if (this.phase !== 'download') this.#run?.abort()
     signal.throwIfAborted()
   }
@@ -496,7 +500,7 @@ export class ExportReview {
       this.#stage = 'idle'
       signal.throwIfAborted()
       while (this.done < this.batch.length) {
-        await this.schedule(signal)
+        signal.throwIfAborted()
         const job = this.batch[this.done]
         if (job.availability === 'Ready') {
           this.current = job
@@ -506,7 +510,8 @@ export class ExportReview {
         this.current = this.remaining[0]
         this.changed()
       }
-      await this.schedule(signal)
+      // Pause prevents the next transfer. A finished batch still needs its readback.
+      await this.waitForConfirmation(signal)
       this.current = undefined
       await this.verifySaved()
     } catch (error) {
