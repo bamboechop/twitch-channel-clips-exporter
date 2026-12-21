@@ -132,8 +132,51 @@ test('reviews 23 clips and hands off exactly 35 individual MP4s independently of
   await expect(page.locator('.status.Sent')).toHaveCount(35)
   await capture(page, browserName + '-sent')
 })
+async function holdAdditionalDownload(page: Page, browser: string, folder: boolean) {
+  let release!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    'https://media.example/**',
+    async (route) => {
+      await waiting
+      await route.fallback()
+    },
+    { times: 1 },
+  )
+  const card = page.locator('.guide-card')
+  try {
+    await button(page, 'Download 1 file').click()
+    await expect(card.getByRole('progressbar', { name: 'Current batch' })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    )
+    await expect(card).toContainText('0 of 1 file processed in this batch')
+    await expect(card).toContainText('Overall')
+    await expect(card).toContainText(folder ? '2 of 3 files saved' : '2 of 3 files sent to browser')
+    await expect(card).toContainText(
+      folder ? '2 verified · 0 transfers failed' : '0 verified · 0 transfers failed',
+    )
+    await expect(page.locator('.guide-steps li').last()).not.toHaveClass(/complete/)
+    await expect(card).not.toContainText('Estimated')
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.evaluate(() => window.scrollTo(0, 0))
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0)
+      await capture(page, browser + '-additional-' + (folder ? 'folder-' : 'browser-') + width)
+    }
+  } finally {
+    release()
+  }
+}
 test('keeps hidden selections and requires another start after unresolved checks recover', async ({
   page,
+  browserName,
 }) => {
   const { batches, requests } = await fixture(page, 3, 1)
   await button(page, 'Landscape').click()
@@ -147,9 +190,118 @@ test('keeps hidden selections and requires another start after unresolved checks
   await expect(button(page, 'Download 1 file')).toBeEnabled()
   expect(batches[1]).toEqual([batches[0][0]])
   expect(requests).toHaveLength(2)
-  await button(page, 'Download 1 file').click()
+  await holdAdditionalDownload(page, browserName, false)
   await expect(page.getByText('3 of 3 files sent to browser')).toBeVisible()
   expect(new Set(requests).size).toBe(3)
+  expect(requests).toHaveLength(3)
+})
+test('replaces a stale landscape link when retrying an omitted portrait field', async ({
+  page,
+}) => {
+  const { requests } = await fixture(page, 1)
+  let retry = false
+  await page.route('https://api.twitch.tv/helix/clips/downloads?**', (r) => {
+    const clip_id = clip(0).id
+    const row = retry
+      ? {
+          clip_id,
+          landscape_download_url: null,
+          portrait_download_url: 'https://media.example/tall',
+        }
+      : { clip_id, landscape_download_url: 'https://media.example/stale' }
+    retry = true
+    return r.fulfill({ json: { data: [row] } })
+  })
+  await button(page, 'Review export').click()
+  await expect(page.getByLabel('Landscape · Ready')).toBeVisible()
+  await button(page, 'Retry 1 check').click()
+  await expect(page.getByLabel('Portrait · Ready')).toBeVisible()
+  await expect(page.getByLabel('Landscape · Unavailable')).toBeVisible()
+  await expect(page.getByText('1 file from 1 clip')).toBeVisible()
+  expect(requests).toEqual([])
+  await button(page, 'Download 1 file').click()
+  await expect(page.getByText('1 of 1 file sent to browser')).toBeVisible()
+  expect(requests).toEqual(['/tall'])
+})
+
+async function mockFolder(page: Page, interruptRead = false) {
+  await page.addInitScript((interrupt) => {
+    const files = new Map<string, File>()
+    const folder = {
+      name: 'Highlights',
+      async getFileHandle(name: string, options?: { create: boolean }) {
+        if (!files.has(name)) {
+          if (!options?.create) throw new DOMException('Missing', 'NotFoundError')
+          files.set(name, new File([], name))
+        }
+        return {
+          async getFile() {
+            const file = files.get(name)!
+            // Make validation due between the first and second verification reads.
+            if (interrupt && file.size) {
+              interrupt = false
+              const now = Date.now
+              Date.now = () => now() + 3601000
+            }
+            return file
+          },
+          async createWritable() {
+            let data: Blob
+            return {
+              async write(blob: Blob) {
+                data = blob
+              },
+              async close() {
+                files.set(name, new File([data], name))
+              },
+            }
+          },
+        }
+      },
+    }
+    Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder })
+  }, interruptRead)
+}
+test('shows cumulative saved and verified counts during a second folder batch', async ({
+  page,
+  browserName,
+}) => {
+  await mockFolder(page)
+  const { requests } = await fixture(page, 3, 1)
+  await button(page, 'Landscape').click()
+  await button(page, 'Review export').click()
+  await button(page, 'Choose folder').click()
+  await button(page, 'Download 2 files').click()
+  await expect(page.locator('.status.Verified')).toHaveCount(2)
+  await button(page, 'Retry 1 check').click()
+  await holdAdditionalDownload(page, browserName, true)
+  await expect(page.getByRole('heading', { name: 'Files verified' })).toBeVisible()
+  expect(requests).toHaveLength(3)
+})
+test('finishes outstanding folder verification after validation recovers with no remaining downloads', async ({
+  page,
+  browserName,
+}) => {
+  await mockFolder(page, true)
+  const { requests } = await fixture(page, 3)
+  await page.route('https://id.twitch.tv/oauth2/token', (r) =>
+    r.fulfill({ json: { access_token: 'renewed', refresh_token: 'renewed', expires_in: 3600 } }),
+  )
+  await page.route('https://id.twitch.tv/oauth2/validate', (r) => r.fulfill({ status: 503 }), {
+    times: 1,
+  })
+  await button(page, 'Landscape').click()
+  await button(page, 'Review export').click()
+  await button(page, 'Choose folder').click()
+  await button(page, 'Download 3 files').click()
+  await expect(page.getByText('2 files awaiting verification.')).toBeVisible()
+  await expect(page.locator('.status.Verified')).toHaveCount(1)
+  await expect(page.getByText('3 of 3 files saved')).toBeVisible()
+  await capture(page, browserName + '-pending-verification')
+  await button(page, 'Finish verification').click()
+  await expect(page.getByRole('heading', { name: 'Files verified' })).toBeVisible()
+  await expect(page.locator('.status.Verified')).toHaveCount(3)
+  await expect(button(page, 'Finish verification')).toHaveCount(0)
   expect(requests).toHaveLength(3)
 })
 test('shows browser-specific guidance or handles picker dismissal, denial, collisions and verification', async ({

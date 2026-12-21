@@ -18,6 +18,8 @@ Make a dedicated empty subfolder. Note your current download settings, temporari
 
 Where supported, use **Choose folder** before starting. The browser may refuse Desktop or another protected directory. Try a dedicated empty subfolder. The app checks for existing names and adds numbered suffixes. Avoid other writers in that folder during the export because the [browser’s file creation API](https://developer.mozilla.org/en-US/docs/Web/API/FileSystemDirectoryHandle/getFileHandle) cannot reserve an absent name atomically. **Saved** means the write stream closed. After the batch, the app reads back each saved file once. **Verified** means the size and SHA-256 match. Nothing is uploaded. A write failure stops further writes and may leave an empty file.
 
+If session validation interrupts automatic verification, keep the review open. Once the connection recovers, choose **Finish verification** to check only the outstanding saves in the original folder. Downloading the remaining files also includes those saves in the next verification pass. Neither action downloads an already saved file again.
+
 ### Current limits
 
 Receipts, hashes, signed links, directory handles and progress stay in tab memory. Sign-out, reload and the absolute 24-hour session deadline clear them. Keep browser downloads in view after handoff. Phase 4 will add manual folder verification, selective retries, pause, cancel and continuation, offline recovery and full navigation confirmations. For now, review results before leaving. A new review can download the same files again.

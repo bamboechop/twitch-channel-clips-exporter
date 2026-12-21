@@ -19,7 +19,18 @@ import ExportDetails from './ExportDetails.vue'
 import Destination from './ExportDestination.vue'
 import './export.css'
 const { review, back } = useApp()
-const { view: v, metrics, busy, error, check, send, checkFile, folderName, denied } = review
+const {
+  view: v,
+  metrics,
+  busy,
+  error,
+  check,
+  send,
+  checkFile,
+  finishVerification,
+  folderName,
+  denied,
+} = review
 const checking = computed(() => v.value.phase === 'checking')
 const downloading = computed(() => v.value.phase === 'download')
 const verifying = computed(() => v.value.phase === 'verify')
@@ -35,14 +46,16 @@ const partial = computed(
       v.value.ready
     ),
 )
-const verified = computed(() => !!v.value.verified && !v.value.unverified && !partial.value)
+const verified = computed(
+  () => v.value.phase === 'results' && !!v.value.verified && !v.value.unverified && !partial.value,
+)
 const step = computed(() => (!v.value?.started ? 1 : downloading.value ? 2 : 3))
 function complete(index: number) {
   const result = v.value
   if (index === 0) return result.started && !result.unresolved && !checking.value
   if (index === 1)
     return step.value === 3 && !(result.failed || result.ready || result.blocked || result.lost)
-  return verified.value && !verifying.value && !checking.value
+  return verified.value
 }
 const percent = computed(() =>
   Math.min(99, Math.floor((100 * (v.value.done + (metrics.value.fraction || 0))) / v.value.total)),
@@ -50,6 +63,8 @@ const percent = computed(() =>
 const title = computed(() => {
   if (!v.value.started) return 'Review export'
   if (checking.value) return 'Checking formats'
+  if (downloading.value && v.value.additionalBatch)
+    return v.value.total === 1 ? 'Downloading another file' : 'Downloading additional files'
   if (downloading.value) return 'Downloading files'
   if (verifying.value) return 'Checking your folder'
   if (partial.value) return 'Export incomplete'
@@ -102,9 +117,12 @@ function picked(event: Event) {
           <div
             v-else-if="downloading"
             class="progress-ring"
+            role="progressbar"
+            :aria-label="v.additionalBatch ? 'Current batch' : 'Download progress'"
+            :aria-valuenow="percent"
             :style="{ '--percent': percent + '%' }"
           >
-            <strong>{{ percent }}%</strong>
+            <strong>{{ percent }}%<small v-if="v.additionalBatch">This batch</small></strong>
           </div>
           <div v-else class="guide-icon">
             <LoaderCircle v-if="verifying || checking" class="spin" /><TriangleAlert
@@ -117,10 +135,12 @@ function picked(event: Event) {
               >Checking video formats… {{ v.checked }} of {{ v.clips.length }}</template
             >
             <template v-else-if="downloading"
-              >{{ v.done }} of {{ qty(v.total) }} processed</template
+              >{{ v.done }} of {{ qty(v.total) }} processed{{
+                v.additionalBatch ? ' in this batch' : ''
+              }}</template
             >
             <template v-else-if="verifying"
-              >{{ v.checkedFiles }} of {{ qty(v.verifyingCount) }} compared locally</template
+              >{{ v.checkedFiles }} of {{ qty(v.verifyingCount) }} checked in this pass</template
             >
             <template v-else-if="!v.started"
               >{{ qty(v.ready) }} from {{ qty(v.clips.length, 'clip') }}</template
@@ -137,15 +157,28 @@ function picked(event: Event) {
               }}</strong>
               <p>{{ v.current.format }} {{ v.retrying ? '· Retrying transfer…' : '' }}</p>
             </div>
-            <p class="guide-note">
+            <p v-if="!v.additionalBatch" class="guide-note">
               {{ v.sent + v.saved }} {{ folderName ? 'saved' : 'sent to browser' }} ·
               {{ v.failed }} failed
             </p>
             <p v-if="metrics.speed">{{ size(metrics.speed) }}/s</p>
             <p v-if="metrics.total && metrics.seconds">
-              Estimated {{ size(metrics.total) }} total · about {{ Math.ceil(metrics.seconds) }} s
-              of transfer left
+              Estimated {{ size(metrics.total) }} {{ v.additionalBatch ? 'this batch' : 'total' }} ·
+              about {{ Math.ceil(metrics.seconds) }} s of transfer left
             </p>
+          </template>
+          <div v-if="(downloading && v.additionalBatch) || verifying" class="guide-note">
+            <strong>Overall</strong>
+            <p>
+              {{ v.sent + v.saved }} of {{ qty(v.scheduled) }}
+              {{ folderName ? 'saved' : 'sent to browser' }}
+            </p>
+            <p>{{ v.verified }} verified · {{ qty(v.failed, 'transfer') }} failed</p>
+            <p v-if="v.mismatched">{{ qty(v.mismatched, 'verification issue') }}</p>
+            <p v-if="v.unavailableScheduled">{{ qty(v.unavailableScheduled) }} now unavailable</p>
+            <p v-if="v.unresolved">{{ qty(v.unresolved, 'clip') }} still unresolved</p>
+          </div>
+          <template v-if="downloading">
             <p class="guide-note">
               {{
                 folderName
@@ -170,8 +203,11 @@ function picked(event: Event) {
               </template>
               <template v-else>
                 <p>
-                  {{ v.verified }} verified · {{ v.failed }} transfers failed ·
-                  {{ v.mismatched }} verification issues
+                  {{ v.verified }} verified · {{ qty(v.failed, 'transfer') }} failed ·
+                  {{ qty(v.mismatched, 'verification issue') }}
+                </p>
+                <p v-if="v.pendingVerification">
+                  {{ qty(v.pendingVerification) }} awaiting verification.
                 </p>
                 <p v-if="v.ready">
                   {{ qty(v.ready) }} ready
@@ -226,6 +262,15 @@ function picked(event: Event) {
               </div>
             </template>
             <p v-if="v.issue" role="alert">{{ v.issue }}</p>
+            <div v-if="v.phase === 'results' && v.pendingVerification" class="export-actions">
+              <button
+                :disabled="busy"
+                :class="{ primary: !v.ready || v.blocked }"
+                @click="finishVerification"
+              >
+                <FolderCheck />Finish verification
+              </button>
+            </div>
             <div v-if="!v.started || (v.ready && !v.blocked)" class="export-actions">
               <button class="primary" :disabled="busy || !v.ready || denied" @click="send">
                 <LoaderCircle v-if="checking" class="spin" /><Download v-else />{{

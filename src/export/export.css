@@ -348,11 +348,17 @@
 .progress-ring strong {
   display: grid;
   place-items: center;
+  align-content: center;
   background: var(--panel);
   width: 88px;
   height: 88px;
   border-radius: 50%;
   font-size: 25px;
+}
+.progress-ring small {
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 500;
 }
 .guide-icon {
   width: 72px;

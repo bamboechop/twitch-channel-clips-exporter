@@ -5,6 +5,7 @@ import {
   download,
   RejectedLink,
   TransientTransfer,
+  verify,
   verifySavedFile,
   type Orientation,
   type Receipt,
@@ -36,6 +37,7 @@ export class ExportReview {
   phase: 'review' | 'checking' | 'download' | 'verify' | 'results' = 'review'
   current?: Job
   batch: Job[] = []
+  additionalBatch = false
   done = 0
   checkedFiles = 0
   verifyingCount = 0
@@ -82,12 +84,12 @@ export class ExportReview {
     } catch {
       this.guard()
       throw new SessionUnavailable(
-        'Could not validate this session. Check your connection before downloading more files.',
+        'Could not validate this session. Check your connection and try again.',
       )
     }
     this.guard()
   }
-  private async lookup(clips: Clip[], targets: Job[]) {
+  private async lookup(clips: Clip[]) {
     let links: Awaited<ReturnType<typeof downloadLinks>> | undefined
     try {
       links = await downloadLinks(this.session, clips, this.#signal)
@@ -95,7 +97,12 @@ export class ExportReview {
       this.guard()
     }
     this.guard()
-    for (const job of targets) {
+    // Both availability retries and link renewals replace the whole clip response.
+    // A completed transfer owns its receipt independently of subsequent lookups.
+    const ids = new Set(clips.map((clip) => clip.id))
+    for (const job of this.jobs) {
+      if (!ids.has(job.clip.id)) continue
+      if (job.transfer !== 'Pending' && job.transfer !== 'Downloading') continue
       const url = links?.get(job.clip.id)?.[job.format]
       if (url) this.#links.set(job, url)
       else this.#links.delete(job)
@@ -119,11 +126,7 @@ export class ExportReview {
     this.changed()
     try {
       for (let i = 0; i < clips.length; i += 10) {
-        const group = clips.slice(i, i + 10)
-        await this.lookup(
-          group,
-          pending.filter((j) => group.includes(j.clip)),
-        )
+        await this.lookup(clips.slice(i, i + 10))
       }
     } finally {
       if (!this.#signal.aborted) {
@@ -142,10 +145,7 @@ export class ExportReview {
           .map((j) => j.clip),
       ),
     ].slice(0, 10)
-    const targets = this.jobs.filter(
-      (j) => clips.includes(j.clip) && (j.transfer === 'Pending' || j.transfer === 'Downloading'),
-    )
-    await this.lookup(clips, targets)
+    await this.lookup(clips)
   }
   metrics() {
     return this.#progress.read(
@@ -210,9 +210,38 @@ export class ExportReview {
       }
     }
   }
+  async checkFile(file: File) {
+    if (this.phase !== 'results') return
+    const sent = this.jobs.filter((j) => j.transfer === 'Sent to browser')
+    if (sent.length !== 1) return
+    this.guard()
+    const [job] = sent
+    job.verification = 'Unchecked'
+    this.changed()
+    await this.ready()
+    const match = await verify(file, job.receipt!)
+    this.guard()
+    job.verification = match ? 'Verified' : 'Mismatch'
+    this.changed()
+  }
+  get pendingVerification() {
+    return this.jobs.filter((j) => j.transfer === 'Saved' && j.verification === 'Unchecked')
+  }
+  async finishVerification() {
+    const folder = this.#destination?.folder
+    if (this.phase !== 'results' || !folder || !this.pendingVerification.length) return
+    this.guard()
+    try {
+      await this.verifySaved(folder)
+    } finally {
+      this.showResults()
+    }
+  }
   private async verifySaved(folder: FileSystemDirectoryHandle) {
-    const saved = this.batch.filter((j) => j.transfer === 'Saved')
+    // A validation interruption can leave unchecked receipts from an earlier batch.
+    const saved = this.pendingVerification
     if (!saved.length) return
+    this.checkedFiles = 0
     this.verifyingCount = saved.length
     this.phase = 'verify'
     this.changed()
@@ -238,8 +267,9 @@ export class ExportReview {
     if (!batch.length) return
     const destination = (this.#destination ??= new Destination(folder))
     for (const job of batch) job.scheduled = true
+    this.additionalBatch = this.batch.length > 0
     this.batch = batch
-    this.done = this.checkedFiles = 0
+    this.done = 0
     this.issue = ''
     this.#progress = new Progress()
     this.phase = 'download'
@@ -264,12 +294,14 @@ export class ExportReview {
       this.current = undefined
       if (destination.folder) await this.verifySaved(destination.folder)
     } finally {
-      if (!this.#signal.aborted) {
-        if (this.current?.transfer === 'Downloading') this.current.transfer = 'Pending'
-        this.current = undefined
-        this.phase = 'results'
-        this.changed()
-      }
+      this.showResults()
     }
+  }
+  private showResults() {
+    if (this.#signal.aborted) return
+    if (this.current?.transfer === 'Downloading') this.current.transfer = 'Pending'
+    this.current = undefined
+    this.phase = 'results'
+    this.changed()
   }
 }

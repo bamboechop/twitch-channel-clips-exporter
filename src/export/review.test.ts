@@ -31,7 +31,7 @@ function setup(count: number, format: 'both' | 'landscape' = 'landscape') {
     return media()
   })
   vi.stubGlobal('fetch', fetch)
-  return { engine, controller, lookup, fetch, save, clips }
+  return { engine, controller, lookup, fetch, save, clips, session }
 }
 afterEach(() => {
   vi.restoreAllMocks()
@@ -71,7 +71,7 @@ it('runs 300 files once across two explicit starts, discarding duplicate IDs and
   ).toBe(true)
   expect(JSON.stringify(engine.jobs)).not.toContain('example.test')
 })
-it('isolates failed batches and invalid fields and retries only unresolved orientations', async () => {
+it('isolates failed batches and reconciles both orientations of unresolved clips', async () => {
   const { engine, lookup } = setup(12, 'both')
   lookup.mockRejectedValueOnce(Error()).mockResolvedValueOnce([
     {
@@ -91,10 +91,78 @@ it('isolates failed batches and invalid fields and retries only unresolved orien
   await engine.check()
   expect(engine.jobs.slice(-4).map((j) => j.availability)).toEqual([
     'Ready',
+    'Unavailable',
     'Ready',
     'Unavailable',
-    'Unavailable',
   ])
+})
+it('drops a stale landscape link when retrying a missing portrait field', async () => {
+  const { engine, lookup, fetch, save } = setup(1, 'both')
+  const clip_id = clip(0).id
+  lookup
+    .mockResolvedValueOnce([{ clip_id, landscape_download_url: 'https://example.test/old' }])
+    .mockResolvedValueOnce([
+      { clip_id, landscape_download_url: null, portrait_download_url: 'https://example.test/tall' },
+    ])
+  await engine.check()
+  expect(engine.jobs.map((j) => j.availability)).toEqual(['Ready', 'Could not check'])
+  await engine.check()
+  expect(engine.jobs.map((j) => j.availability)).toEqual(['Unavailable', 'Ready'])
+  expect(fetch).not.toHaveBeenCalled()
+  await engine.send()
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://example.test/tall'])
+  expect(save).toHaveBeenCalledTimes(1)
+})
+it('replaces valid links only for affected clips and discards links on omission', async () => {
+  const { engine, lookup, fetch, clips } = setup(3, 'both')
+  lookup
+    .mockResolvedValueOnce(
+      clips.map(({ id }, i) => ({
+        clip_id: id,
+        landscape_download_url: 'https://example.test/old' + i,
+        portrait_download_url: i === 2 ? null : undefined,
+      })),
+    )
+    .mockResolvedValueOnce([
+      {
+        clip_id: clips[0].id,
+        landscape_download_url: 'https://example.test/new',
+        portrait_download_url: null,
+      },
+    ])
+  await engine.check()
+  await engine.check()
+  expect(lookup).toHaveBeenLastCalledWith([clips[0].id, clips[1].id])
+  expect(engine.jobs.slice(2, 4).map((j) => j.availability)).toEqual([
+    'Could not check',
+    'Could not check',
+  ])
+  await engine.send()
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    'https://example.test/new',
+    'https://example.test/old2',
+  ])
+})
+it('preserves a completed handoff when the sibling format becomes ready', async () => {
+  const { engine, lookup, fetch, save } = setup(1, 'both')
+  const clip_id = clip(0).id
+  lookup
+    .mockResolvedValueOnce([{ clip_id, landscape_download_url: 'https://example.test/wide' }])
+    .mockResolvedValueOnce([
+      { clip_id, landscape_download_url: null, portrait_download_url: 'https://example.test/tall' },
+    ])
+  await engine.check()
+  await engine.send()
+  const first = engine.jobs[0]
+  const receipt = first.receipt
+  await engine.check()
+  expect(first.availability).toBe('Ready')
+  expect(first.transfer).toBe('Sent to browser')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await engine.send()
+  expect(engine.batch).toEqual([engine.jobs[1]])
+  expect(first.receipt).toBe(receipt)
+  expect(save).toHaveBeenCalledTimes(2)
 })
 it('refreshes the next ten IDs on rejection, respects changed availability and never substitutes', async () => {
   const { engine, lookup, fetch, clips } = setup(12, 'both')
@@ -193,6 +261,97 @@ it('measures active bytes, hides stalled samples and estimates each remaining fo
   })
   p.update(9000, 3900)
   expect(p.read(9000, ['portrait']).seconds).toBeUndefined()
+})
+
+function folderRun(run = setup(3)) {
+  const read = vi.fn(async (name: string) => ({
+    getFile: async () => new File(['0000ftypdata'], name),
+  }))
+  const folder = { getFileHandle: read } as unknown as FileSystemDirectoryHandle
+  const ready = vi.spyOn(run.session, 'ready')
+  return { ...run, folder, read, ready }
+}
+it('keeps verified saves intact when a sibling check discovers another orientation', async () => {
+  const { engine, lookup, fetch, save, read, folder } = folderRun(setup(1, 'both'))
+  const clip_id = clip(0).id
+  lookup
+    .mockResolvedValueOnce([{ clip_id, landscape_download_url: 'https://example.test/first' }])
+    .mockResolvedValueOnce([
+      {
+        clip_id,
+        landscape_download_url: null,
+        portrait_download_url: 'https://example.test/second',
+      },
+    ])
+  await engine.check()
+  await engine.send(folder)
+  const receipt = engine.jobs[0].receipt
+  await engine.check()
+  expect(engine.jobs[0].verification).toBe('Verified')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await engine.send()
+  expect(engine.jobs[0].receipt).toBe(receipt)
+  expect(engine.jobs.map((j) => j.verification)).toEqual(['Verified', 'Verified'])
+  expect(read.mock.calls.map(([name]) => name)).toEqual(engine.jobs.map((j) => j.receipt!.filename))
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+it('includes an earlier unchecked save when the remaining downloads start after validation recovers', async () => {
+  const { engine, save, ready, fetch, read, folder } = folderRun()
+  await engine.check()
+  save.mockImplementationOnce(async (_blob, receipt) => {
+    ready.mockRejectedValueOnce(Error())
+    return receipt
+  })
+  await expect(engine.send(folder)).rejects.toThrow('validate')
+  expect(engine.jobs.map((j) => j.transfer)).toEqual(['Saved', 'Pending', 'Pending'])
+  const receipt = engine.jobs[0].receipt
+  await engine.send()
+  expect(engine.jobs[0].receipt).toBe(receipt)
+  expect(engine.jobs.map((j) => j.verification)).toEqual(['Verified', 'Verified', 'Verified'])
+  expect(engine.done).toBe(2)
+  expect(engine.checkedFiles).toBe(3)
+  expect(engine.verifyingCount).toBe(3)
+  expect(read).toHaveBeenCalledTimes(3)
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(save).toHaveBeenCalledTimes(3)
+})
+it('finishes interrupted verification without repeating a read, download or write', async () => {
+  const { engine, save, ready, fetch, read, folder } = folderRun()
+  await engine.check()
+  const normal = read.getMockImplementation()!
+  read.mockImplementationOnce(async (name) => {
+    ready.mockRejectedValueOnce(Error())
+    return normal(name)
+  })
+  await expect(engine.send(folder)).rejects.toThrow('validate')
+  expect(engine.jobs.map((j) => j.verification)).toEqual(['Verified', 'Unchecked', 'Unchecked'])
+  expect(engine.checkedFiles).toBe(1)
+  ready.mockRejectedValueOnce(Error())
+  await expect(engine.finishVerification()).rejects.toThrow('validate')
+  expect(engine.checkedFiles).toBe(0)
+  expect(engine.jobs[0].verification).toBe('Verified')
+  await Promise.all([engine.finishVerification(), engine.finishVerification()])
+  await engine.finishVerification()
+  expect(engine.phase).toBe('results')
+  expect(engine.checkedFiles).toBe(2)
+  expect(engine.verifyingCount).toBe(2)
+  expect(engine.jobs.every((j) => j.verification === 'Verified')).toBe(true)
+  expect(read.mock.calls.map(([name]) => name)).toEqual(engine.jobs.map((j) => j.receipt!.filename))
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(save).toHaveBeenCalledTimes(3)
+})
+it('ignores a folder read that completes after disposal', async () => {
+  const { engine, read, folder } = folderRun()
+  await engine.check()
+  const normal = read.getMockImplementation()!
+  read.mockImplementationOnce(async (name) => {
+    engine.dispose()
+    return normal(name)
+  })
+  await expect(engine.send(folder)).rejects.toThrow()
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(engine.jobs.every((j) => j.verification === 'Unchecked')).toBe(true)
 })
 
 it('stops on a failed write, verifies earlier saves once and reports a same-size mismatch', async () => {

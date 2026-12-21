@@ -1,5 +1,4 @@
 import { computed, onScopeDispose, readonly, ref, shallowRef, watch } from 'vue'
-import { verify } from '../files/download'
 import { directoryPicker } from '../files/destination'
 import type { TwitchSession } from '../twitch/session'
 import type { Clip } from '../library/clips'
@@ -52,6 +51,10 @@ function present(engine: ExportReview) {
     manual: sent.length === 1 ? sent[0].receipt?.filename : undefined,
     done: engine.done,
     total: engine.batch.length,
+    additionalBatch: engine.additionalBatch,
+    scheduled: jobs.filter((j) => j.scheduled).length,
+    unavailableScheduled: unavailable.filter((j) => j.scheduled).length,
+    pendingVerification: engine.pendingVerification.length,
     checkedFiles: engine.checkedFiles,
     verifyingCount: engine.verifyingCount,
     current: current && { clip: current.clip, format: current.format },
@@ -176,16 +179,10 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
     })
   }
   function checkFile(file: File) {
-    if (!view.value?.manual) return
-    return run(async (engine, session) => {
-      const job = engine.jobs.find((j) => j.transfer === 'Sent to browser')!
-      job.verification = 'Unchecked'
-      view.value = present(engine)
-      await session.ready()
-      const match = await verify(file, job.receipt!)
-      session.guard()
-      if (request?.engine === engine) job.verification = match ? 'Verified' : 'Mismatch'
-    })
+    return run((engine) => engine.checkFile(file))
+  }
+  function finishVerification() {
+    return run((engine) => engine.finishVerification())
   }
   function warnBeforeUnload(e: BeforeUnloadEvent) {
     e.preventDefault()
@@ -221,5 +218,6 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
     choose,
     browser,
     checkFile,
+    finishVerification,
   }
 }
