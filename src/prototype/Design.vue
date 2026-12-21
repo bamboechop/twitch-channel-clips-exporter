@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Selected designs at /?variant=design&step=loading. Only sample data is used.
+// Compare clip previews at /?variant=A|B|C&step=preview. Only sample data is used.
 import { ref, computed, watch } from 'vue'
 import {
   ArrowRight,
@@ -24,6 +24,7 @@ import LandingPage from './LandingPage.vue'
 import GuideView from './GuideView.vue'
 import { createFlow, qty } from './exportDemo'
 import Scene from './Scene.vue'
+import ClipPreview from './ClipPreview.vue'
 import PrototypeSwitcher from './PrototypeSwitcher.vue'
 import StateIllustrated from './StateIllustrated.vue'
 import { isState, states, useStates } from './states'
@@ -32,10 +33,10 @@ import './prototype.css'
 import './export.css'
 import './landing.css'
 import './states.css'
+import './preview.css'
 document.title = 'Channel Clips Exporter · UI prototype'
 
 const mode = ref(2),
-  focus = ref(0),
   query = ref(''),
   date = ref(''),
   game = ref(''),
@@ -45,7 +46,6 @@ const mode = ref(2),
   from = ref(''),
   to = ref('')
 const formats = ['Landscape', 'Portrait', 'Both formats']
-const current = computed(() => clips[focus.value])
 const chosen = ref(new Set(clips.map((c) => c.id)))
 const selection = computed(() => clips.filter((c) => chosen.value.has(c.id)))
 const n = computed(() => chosen.value.size)
@@ -100,8 +100,8 @@ function retryLibrary() {
 const shown = computed(() => filtered.value.filter((c) => chosen.value.has(c.id)).length)
 
 const filters = ref(false)
-const modal = ref<HTMLDialogElement>(),
-  help = ref<HTMLDialogElement>()
+const help = ref<HTMLDialogElement>()
+const preview = ref<{ rows: Clip[]; start: number }>()
 const all = computed(() => !!filtered.value.length && shown.value === filtered.value.length)
 function clearSelection() {
   chosen.value.clear()
@@ -124,11 +124,20 @@ function resetFilters() {
 }
 watch(filtered, (list) => {
   if (list.length && state.value === 'nomatch') jump('library')
-  if (list.length && !list.some((c) => c.id === focus.value)) focus.value = list[0].id
 })
 function open(c: Clip) {
-  focus.value = c.id
-  modal.value?.showModal()
+  // Keep the browsing order even if the user deselects a clip in Selected only.
+  preview.value = { rows: filtered.value, start: c.id }
+}
+function closePreview() {
+  preview.value = undefined
+  const url = new URL(location.href)
+  url.searchParams.set('step', demoScreen.value)
+  url.searchParams.delete('clip')
+  history.replaceState(null, '', url)
+  if (document.activeElement === document.body) {
+    document.querySelector<HTMLElement>('.toolbar input')?.focus({ preventScroll: true })
+  }
 }
 
 function navigate(key: string) {
@@ -144,6 +153,12 @@ function navigate(key: string) {
   f.go(page)
 }
 function chooseScenario(key: string) {
+  if (key === 'preview') {
+    if (!filtered.value.length) resetFilters()
+    jump('library')
+    open(filtered.value[0])
+    return
+  }
   keepLoaded.value = false
   if (state.value === 'nomatch' || ['loading', 'partial'].includes(key)) resetFilters()
   if (isState(key)) {
@@ -165,6 +180,8 @@ function chooseScenario(key: string) {
   jump(key)
 }
 if (state.value) chooseScenario(state.value)
+const params = new URLSearchParams(location.search)
+if (params.get('step') === 'preview') open(clips[Number(params.get('clip'))] ?? clips[0])
 function recover(key: string, primary: boolean) {
   if (state.value === 'portrait' && primary) mode.value = 0
   if (state.value === 'folder') f.folder = primary
@@ -177,7 +194,6 @@ function reset() {
   resetFilters()
   chosen.value = new Set(clips.map((c) => c.id))
   mode.value = 2
-  focus.value = 0
 
   f.go(0)
   window.scrollTo(0, 0)
@@ -347,7 +363,7 @@ function reset() {
               :checked="!pendingLibrary && chosen.has(c.id)"
               @change="toggle(c.id)"
             />
-            <button class="clip plain" @click="open(c)">
+            <button class="clip plain" aria-haspopup="dialog" @click="open(c)">
               <Scene :clip="c" /><span class="caption"
                 ><strong>{{ c.title }}</strong
                 ><span>by {{ c.creator }}</span></span
@@ -434,21 +450,13 @@ function reset() {
     >
       <GuideView :f="f" :scenario="state" @go="recover" />
     </div>
-    <dialog ref="modal">
-      <div class="line">
-        <strong>Clip preview</strong
-        ><button class="plain" @click="modal?.close()" aria-label="Close"><X /></button>
-      </div>
-      <Scene :clip="current" />
-      <h2>{{ current.title }}</h2>
-      <p>{{ current.day }} · {{ current.game }} · {{ current.views }} views</p>
-      <div class="line">
-        <p>Sample still · No playback</p>
-        <button class="primary" @click="toggle(current.id)">
-          {{ chosen.has(current.id) ? 'Deselect clip' : 'Select clip' }}
-        </button>
-      </div>
-    </dialog>
+    <ClipPreview
+      v-if="preview"
+      v-bind="preview"
+      :chosen="chosen"
+      @toggle="toggle"
+      @close="closePreview"
+    />
     <dialog ref="help">
       <div class="line">
         <strong>How it works</strong
@@ -468,6 +476,7 @@ function reset() {
       </p>
     </dialog>
     <PrototypeSwitcher
+      v-if="!preview"
       :stage="demoScreen"
       :loading="loading"
       @scene="chooseScenario"

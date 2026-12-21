@@ -2,7 +2,8 @@
 // Original sample thumbnails. Seeded landscapes stand in for Twitch's preview images.
 import { computed } from 'vue'
 import type { Clip } from './fixtures'
-const props = defineProps<{ clip: Clip }>()
+const props = defineProps<{ clip: Clip; time?: number }>()
+const sample = computed(() => props.time !== undefined)
 const picture = computed(() => {
   const { id, game } = props.clip
   const city = game === 'Lost Signal' || game === 'Software Development'
@@ -66,13 +67,14 @@ const picture = computed(() => {
         body +=
           poly('M' + x + ' ' + (y - h) + 'l-6 ' + h + 'h12Z', dark) + rect(x - 1, y, 2, 5, dark)
     }
+  let actor = ''
   if (car || city) {
     body +=
       poly('M67 60h26l75 30H-8Z', dark) +
       poly('M73 60h1L20 90h-6Z', sun) +
       poly('M86 60h1l60 30h-6Z', sun)
     if (car) {
-      body +=
+      actor =
         rect(55, 74, 50, 9, dark) +
         rect(59, 64, 42, 16, accent) +
         rect(64, 57, 32, 12, accent) +
@@ -82,10 +84,9 @@ const picture = computed(() => {
         rect(59, 71, 10, 3, '#ffded1') +
         rect(91, 71, 10, 3, '#ffded1') +
         rect(76, 75, 8, 3, sun)
-    } else
-      body +=
-        rect(4, 26, 6, 40, accent) +
-        rect(139, 36, 14, 21, haze) +
+    } else body += rect(4, 26, 6, 40, accent) + rect(139, 36, 14, 21, haze)
+    if (city)
+      actor =
         rect(75, 55, 7, 7, dark) +
         rect(73, 62, 11, 18, dark) +
         rect(74, 77, 3, 9, dark) +
@@ -102,19 +103,85 @@ const picture = computed(() => {
     for (let i = 0; i < 50; i++)
       body += rect(rand(160), 73 + rand(18), rand(9), 1, rand(2) ? dark : near)
   }
+  return {
+    base: svg(body + (sample.value ? '' : actor)),
+    actor,
+    car,
+    city,
+    sun,
+    haze,
+    accent,
+    rect,
+  }
+})
+function svg(content: string) {
   return (
     'url("data:image/svg+xml,' +
     encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" shape-rendering="crispEdges">' +
-        body +
+        content +
         '</svg>',
     ) +
     '")'
   )
+}
+// A silent sample timeline for the modal. Only the foreground changes as the user seeks.
+const foreground = computed(() => {
+  const { actor, car, city, sun, haze, accent, rect } = picture.value
+  const time = props.time ?? 0
+  const frame = Math.floor(time * 16)
+  let layer = ''
+  if (car || city) {
+    for (let i = 0; i < 10; i++) {
+      const depth = ((i * 13 + frame * (car ? 4 : 1)) % 65) / 65
+      const y = Math.round(30 * depth ** 2)
+      const side = i < 5 ? -1 : 1
+      layer += rect(79 + side * (4 + y), 60 + y, 1 + depth, 1 + depth * 4, sun)
+    }
+    const dx = Math.round(Math.sin(time * 1.8) * (car ? 11 : 3))
+    const dy = car ? Number(frame % 9 === 2) : Math.round(Math.sin(time * 8))
+    layer += '<g transform="translate(' + dx + ' ' + dy + ')">' + actor + '</g>'
+    if (car) {
+      for (let i = 0; i < 14; i++) {
+        const age = (frame + i * 7) % 10
+        layer += rect(
+          80 + dx + (i % 2 ? 1 : -1) * (21 + age * 2),
+          81 + age * 0.9 - (i % 3),
+          2 + age * 0.6,
+          2 + age * 0.25,
+          haze + '75',
+        )
+      }
+    } else {
+      for (let i = 0; i < 16; i++)
+        layer += rect((i * 37) % 160, (i * 19 + frame * 3) % 90, 1, 3, accent + '99')
+    }
+  } else {
+    for (let i = 0; i < 7; i++) {
+      const age = (i * 7 + frame) % 48
+      layer += rect(
+        107 + Math.floor(age * 0.45),
+        32 - Math.floor(age * 0.67),
+        2 + age * 0.1,
+        2 + age * 0.08,
+        sun + '65',
+      )
+    }
+    for (let i = 0; i < 60; i++)
+      layer += rect(
+        (i * 31 + Math.floor(frame * 0.3)) % 160,
+        (i * 47 + Math.floor(frame * (1 + (i % 3)) * 0.4)) % 90,
+        1,
+        1,
+        sun + 'bb',
+      )
+  }
+  return svg(layer)
 })
 </script>
 <template>
-  <span class="scene" :style="{ backgroundImage: picture }"
-    ><small>{{ clip.duration }}</small></span
-  >
+  <span class="scene" :style="{ backgroundImage: picture.base }">
+    <span v-if="sample" class="scene" :style="{ backgroundImage: foreground }"></span>
+    <small v-else>{{ clip.duration }}</small>
+  </span>
 </template>

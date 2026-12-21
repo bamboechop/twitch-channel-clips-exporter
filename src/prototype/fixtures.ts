@@ -55,6 +55,7 @@ export const clips = rows.map(([title, date, duration, views, game], id) => ({
     year: 'numeric',
     day: 'numeric',
   }),
+  seconds: duration,
   duration: duration === 60 ? '1:00' : '0:' + String(duration).padStart(2, '0'),
 }))
 export type Clip = (typeof clips)[number]

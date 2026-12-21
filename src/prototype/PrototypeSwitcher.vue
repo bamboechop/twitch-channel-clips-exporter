@@ -21,6 +21,7 @@ function jump(event: Event) {
       </optgroup>
       <optgroup label="Main screens">
         <option value="welcome">Welcome</option>
+        <option value="preview">Clip preview</option>
         <option v-for="(label, i) in stages" :key="label" :value="steps[i]">{{ label }}</option>
       </optgroup>
     </select>

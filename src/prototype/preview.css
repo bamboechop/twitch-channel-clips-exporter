@@ -1,0 +1,475 @@
+html:has(.preview-dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.proto dialog.preview-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.proto dialog.preview-dialog::backdrop {
+  background: #07070bd6;
+}
+.proto dialog.preview-dialog:has(.preview-C)::backdrop {
+  background: #08080ef2;
+}
+.preview-stage {
+  min-height: 100%;
+  padding: 24px 24px 80px;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.preview-dialog .prototype-switch b {
+  min-width: 100px;
+}
+.preview-card {
+  display: grid;
+  width: 100%;
+  align-items: center;
+  overflow: hidden;
+  background: var(--panel);
+  box-shadow: 0 32px 95px #0009;
+  border: 1px solid #393941;
+  border-radius: 18px;
+  --pad: 24px;
+}
+.preview-card .plain {
+  color: #e2e0eb;
+}
+.preview-card .plain:disabled {
+  opacity: 0.3;
+}
+.preview-card .preview-close,
+.preview-pager > button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.preview-card .preview-close {
+  grid-area: close;
+  justify-self: end;
+  margin-right: 14px;
+}
+.preview-card .plain:is(:hover, :focus-visible):not(:disabled) {
+  background: #ffffff10;
+  color: white;
+}
+.preview-pager {
+  grid-area: pager;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+}
+.preview-pager > span {
+  min-width: 54px;
+  text-align: center;
+}
+.preview-pager > span span {
+  color: var(--faint);
+  font-weight: 400;
+}
+.preview-info {
+  grid-area: info;
+  min-width: 0;
+}
+.preview-info h2 {
+  font-size: 23px;
+  line-height: 1.24;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.preview-info dl {
+  color: #b7b6c4;
+  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+}
+.preview-info dl > div,
+.preview-info dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.preview-info dd {
+  margin: 0;
+}
+.preview-info dt span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.proto .preview-info dt svg {
+  color: #a4a1b3;
+  width: 15px;
+  height: 15px;
+}
+.preview-card .preview-pick {
+  grid-area: pick;
+  min-width: 126px;
+  min-height: 42px;
+  color: white;
+  background: #8146e4;
+  border-color: #9c68ee;
+}
+.preview-card .preview-pick[aria-pressed='true'] {
+  color: #dbcaff;
+  border-color: #9162e6;
+  background: #34244f;
+}
+.preview-card .preview-pick:hover {
+  filter: brightness(1.16);
+}
+
+/* The player stays mounted across layouts, so switching never restarts the sample. */
+.sample-player {
+  grid-area: player;
+  position: relative;
+  width: 100%;
+  background: black;
+  aspect-ratio: 16/9;
+  min-width: 0;
+  overflow: hidden;
+}
+.preview-card .player-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.player-image .scene {
+  border-radius: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+.player-image > .scene {
+  max-height: 100%;
+}
+.sample-tag {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  font-size: 11px;
+  font-weight: 550;
+  color: white;
+  border-radius: 5px;
+  background: #0a0912ad;
+  padding: 4px 8px;
+}
+.big-play {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  border-radius: 50%;
+  background: #0b081bbd;
+  box-shadow: 0 4px 20px #0003;
+  color: white;
+  width: 68px;
+  aspect-ratio: 1;
+  border: 1px solid #ffffff50;
+  backdrop-filter: blur(6px);
+}
+.proto .sample-player .big-play svg {
+  width: 28px;
+  height: 28px;
+}
+.player-image:hover .big-play {
+  background: #8146e4;
+}
+.player-controls {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 14px 10px;
+  font-size: 13px;
+  background: linear-gradient(transparent, #070410de);
+  pointer-events: none;
+}
+.player-controls > * {
+  pointer-events: auto;
+}
+.player-controls .plain {
+  width: 34px;
+  height: 34px;
+  color: white;
+}
+.player-controls input {
+  flex: 1;
+  accent-color: #ad7aff;
+  cursor: pointer;
+  height: 28px;
+  margin: 0;
+}
+/* A – compact card with a full-width player. */
+.preview-A {
+  max-width: clamp(540px, calc((100dvh - 286px) * 1.7778), 900px);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: 'label pager close' 'player player player' 'info info pick';
+  grid-template-rows: 58px auto auto;
+}
+.preview-label {
+  grid-area: label;
+  margin-left: var(--pad);
+  font-size: 15px;
+}
+.preview-A .preview-info {
+  grid-column: 1 / -1;
+  margin: 22px calc(146px + var(--pad)) 22px var(--pad);
+}
+.preview-A .preview-pick {
+  justify-self: end;
+  margin-right: var(--pad);
+}
+/* B – metadata and selection in a dedicated column. */
+.preview-B {
+  max-width: 1120px;
+  grid-template-columns: minmax(0, 1fr) 332px;
+  grid-template-areas: 'player info' 'pager pick';
+  grid-template-rows: auto 80px;
+}
+.preview-B .sample-player {
+  align-self: stretch;
+  height: 100%;
+  min-height: 320px;
+}
+.preview-B .preview-info {
+  padding: var(--pad) var(--pad) 0;
+  align-self: start;
+}
+.preview-kicker {
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 22px;
+}
+.preview-B .preview-close {
+  grid-area: info;
+  align-self: start;
+  margin-top: 14px;
+  z-index: 1;
+}
+.preview-B dl {
+  display: grid;
+  gap: 0;
+  margin-top: 20px;
+}
+.preview-B dl > div {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.preview-B dt span {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+.preview-B dd {
+  color: white;
+  font-weight: 550;
+}
+.preview-B .preview-pick {
+  margin-inline: var(--pad);
+}
+.preview-B .preview-pager {
+  align-self: stretch;
+  background: #131318;
+}
+.preview-B .preview-pager button {
+  background: #27272f;
+}
+/* C – a lightbox with a scrollable strip of matching clips. */
+.preview-C {
+  max-width: clamp(540px, calc((100dvh - 318px) * 1.7778), 1060px);
+  grid-template-columns: minmax(0, 1fr) auto 60px;
+  grid-template-areas: 'info pick close' 'player player player' 'pager pager pager';
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.preview-C .preview-info {
+  margin: 8px 18px 16px 0;
+}
+.preview-C .preview-close {
+  margin-right: 0;
+  background: #2b2b35;
+}
+.preview-C .sample-player {
+  border-radius: 14px;
+}
+.preview-C .preview-pager {
+  margin-top: 14px;
+}
+.preview-strip {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: #52515f transparent;
+}
+.preview-strip .plain {
+  position: relative;
+  flex: 0 0 104px;
+  opacity: 0.68;
+}
+.preview-strip .plain:hover,
+.preview-strip .plain[aria-current='true'] {
+  opacity: 1;
+}
+.preview-strip .plain[aria-current='true'] {
+  outline: 2px solid #b68bff;
+  outline-offset: 2px;
+}
+.preview-strip button > span:last-child:not(.scene) {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: #8245e6;
+  border-radius: 4px;
+  padding: 2px;
+  display: grid;
+}
+.proto .preview-strip button svg {
+  height: 12px;
+  width: 12px;
+  color: white;
+}
+.preview-C .preview-pager > button {
+  flex-shrink: 0;
+  background: #2b2b35;
+}
+@media (max-width: 860px) {
+  .preview-B {
+    max-width: 580px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'player player' 'info info' 'pager pick';
+    grid-template-rows: auto auto auto;
+  }
+  .preview-B .sample-player {
+    min-height: 0;
+    height: auto;
+  }
+  .preview-B .preview-close {
+    grid-area: player;
+    background: #111119ce;
+    margin: 8px;
+  }
+  .preview-B .preview-close:is(:hover, :focus-visible):not(:disabled) {
+    background: #18181ee6;
+  }
+  .preview-B .preview-kicker {
+    display: none;
+  }
+  .preview-B dl {
+    margin-top: 12px;
+  }
+  .preview-B dl > div {
+    padding: 7px 0;
+  }
+  .preview-B .preview-pager {
+    background: none;
+    justify-self: start;
+    margin-left: var(--pad);
+  }
+  .preview-B .preview-pick {
+    margin: 14px var(--pad) 16px 0;
+  }
+}
+@media (max-width: 640px) {
+  .preview-stage {
+    padding: 14px 10px 68px;
+  }
+  .preview-card {
+    --pad: 16px;
+  }
+  .preview-card .preview-pick {
+    min-width: 108px;
+    font-size: 13px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .preview-card .preview-pager {
+    gap: 4px;
+  }
+  .preview-card .preview-info h2 {
+    font-size: 19px;
+  }
+  .preview-info dl {
+    font-size: 12px;
+    column-gap: 12px;
+  }
+  .preview-card .big-play {
+    width: 46px;
+  }
+  .proto .sample-player .big-play svg {
+    width: 19px;
+    height: 19px;
+  }
+  .sample-tag {
+    left: 10px;
+    top: 10px;
+    font-size: 10px;
+  }
+  .player-controls {
+    gap: 6px;
+    padding: 18px 5px 3px;
+    font-size: 11px;
+  }
+  .preview-A {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 52px auto auto auto;
+    grid-template-areas: 'label pager close' 'player player player' 'info info info' 'pick pick pick';
+  }
+  .preview-label {
+    font-size: 13px;
+  }
+  .preview-A .preview-close {
+    margin-right: 6px;
+  }
+  .preview-A .preview-info {
+    margin: var(--pad);
+  }
+  .preview-A .preview-pick {
+    margin: 0 var(--pad) var(--pad);
+    justify-self: stretch;
+  }
+  .preview-C {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'info close' 'player player' 'pager pager' 'pick pick';
+  }
+  .preview-C .preview-close {
+    align-self: start;
+    margin-top: 4px;
+  }
+  .preview-C .preview-pick {
+    margin-top: 16px;
+  }
+  .preview-strip .plain {
+    flex-basis: 84px;
+  }
+}
