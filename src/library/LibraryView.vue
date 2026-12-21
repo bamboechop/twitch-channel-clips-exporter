@@ -46,6 +46,9 @@ const {
   setFilters,
 } = library
 const pending = computed(() => loading.value && !clips.value.length)
+const clipCount = computed(
+  () => clips.value.length + (clips.value.length === 1 ? ' clip' : ' clips'),
+)
 const partial = computed(() => issues.value.length > 0)
 const empty = computed(() => !loading.value && !clips.value.length)
 const open = ref(false)
@@ -128,11 +131,9 @@ watch(
       <h1>
         Clip library
         <span v-if="pending" class="ghost" aria-hidden="true"></span>
-        <span
-          v-else
-          :aria-label="partial ? clips.length + ' clips loaded' : clips.length + ' clips'"
-          >{{ clips.length }}</span
-        >
+        <span v-else :aria-label="partial ? clipCount + ' loaded' : clipCount">{{
+          clips.length
+        }}</span>
       </h1>
       <button
         class="plain"
@@ -191,8 +192,7 @@ watch(
             <span role="alert"
               ><TriangleAlert />
               <span
-                >{{ clips.length }} clips loaded. Scan incomplete.
-                {{ error || issues[0]?.message }}</span
+                >{{ clipCount }} loaded. Scan incomplete. {{ error || issues[0]?.message }}</span
               >
             </span>
             <button class="plain" aria-label="Retry remaining clips" @click="retry">
@@ -214,8 +214,11 @@ watch(
               This page ({{ rows.length }})
             </label>
             <button class="plain" @click="changeSelection(() => bulk(true), $event)">
-              {{ shown === sorted.length ? 'Deselect' : 'Select' }} all {{ sorted.length }}
-              {{ partial ? 'loaded matches' : 'matching' }}
+              {{ shown === sorted.length ? 'Deselect' : 'Select' }}
+              <template v-if="partial && sorted.length === 1">loaded clip</template>
+              <template v-else
+                >all {{ sorted.length }} {{ partial ? 'loaded matches' : 'matching' }}</template
+              >
             </button>
             <button
               v-if="selectedCount"

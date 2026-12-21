@@ -210,7 +210,11 @@ test('warns near the session deadline while Twitch is unreachable', async ({ pag
   await page.clock.fastForward('23:56:00')
   await expect(page.getByText(/Could not validate your session/)).toBeVisible()
   await expect(page.getByText(/session ends within five minutes/)).toBeVisible()
+  await page.getByRole('button', { name: 'Session activity' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Session ends within five minutes')
   await page.clock.fastForward('00:05:00')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.session-notice')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Back to start' })).toBeVisible()
 })
 

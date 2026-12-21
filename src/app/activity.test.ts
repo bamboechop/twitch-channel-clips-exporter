@@ -18,6 +18,7 @@ it('replaces notifications, keeps eight newest first and clears session timers',
   expect(activity.visible.value).toBe(false)
   activity.notify('offline')
   activity.pause()
+  activity.notify('offline')
   vi.advanceTimersByTime(6000)
   expect(activity.visible.value).toBe(true)
   activity.resume()

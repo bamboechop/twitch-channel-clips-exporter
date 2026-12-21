@@ -257,3 +257,13 @@ test('drops abandoned redirect data and disposes authenticated state before a hi
   await button(page, 'Session activity').click()
   await expect(page.getByRole('dialog')).toContainText('No activity yet')
 })
+
+test('distinguishes a single loaded clip from a complete inventory', async ({ page }) => {
+  await openLibrary(page, [clip(0)], (route) =>
+    new URL(route.request().url()).searchParams.has('after')
+      ? route.fulfill({ status: 400 })
+      : route.fulfill({ json: { data: [clip(0)], pagination: { cursor: 'next' } } }),
+  )
+  await expect(page.getByRole('alert')).toContainText('1 clip loaded. Scan incomplete.')
+  await expect(button(page, 'Select loaded clip')).toBeVisible()
+})

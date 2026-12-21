@@ -27,19 +27,22 @@ export function useActivity() {
   const events = ref<Event[]>([])
   const visible = ref(false)
   const open = ref(false)
+  let paused = false
   let timer: ReturnType<typeof setTimeout> | undefined
   function dismiss() {
     clearTimeout(timer)
     visible.value = false
+    paused = false
   }
   function resume() {
     clearTimeout(timer)
+    paused = false
     if (visible.value) timer = setTimeout(dismiss, 5500)
   }
   function notify(event: Event) {
     events.value = [event, ...events.value].slice(0, 8)
     if (!open.value) visible.value = true
-    resume()
+    if (!paused) resume()
   }
   function clear() {
     dismiss()
@@ -58,7 +61,10 @@ export function useActivity() {
     clear,
     dismiss,
     resume,
-    pause: () => clearTimeout(timer),
+    pause: () => {
+      paused = true
+      clearTimeout(timer)
+    },
   }
 }
 export function sessionActivity(
@@ -71,12 +77,18 @@ export function sessionActivity(
     if (value && auth.login.value) notify('expiring')
   })
   watch(
-    () =>
-      !!auth.connection.value ||
-      review.view.value?.phase === 'offline' ||
-      !!review.view.value?.reconnecting,
-    (lost) => {
-      if (auth.login.value) notify(lost ? 'offline' : 'online')
+    [
+      () => !!auth.connection.value,
+      () => review.view.value?.phase === 'offline' || !!review.view.value?.reconnecting,
+    ],
+    ([connection, offline], [hadConnectionError, wasOffline]) => {
+      const lost = connection || offline
+      if (lost === (hadConnectionError || wasOffline)) return
+      const authRecovered = hadConnectionError && !connection
+      if (!auth.login.value) return
+      // A paused or discarded queue can leave the offline phase without a successful probe.
+      if (lost) notify('offline')
+      else if (authRecovered || review.view.value?.phase === 'download') notify('online')
     },
   )
   watch(review.denied, (denied) => {
