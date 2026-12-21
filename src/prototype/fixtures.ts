@@ -83,20 +83,45 @@ const titles = [
   'Das gibt’s doch nicht',
 ]
 const games = ['Alpine Drift', 'Lost Signal', 'Pine Valley', 'Dust Trails', 'Software Development']
+const extraGames = [
+  'Cloud Harbor',
+  'Night Rally',
+  'Starlight',
+  'Lantern Lake',
+  'Orbit',
+  'Wildflower',
+  'Sandcastle',
+]
+const extraCreators = [
+  'foxglove',
+  'joystick',
+  'whiskers',
+  'heyitsmo',
+  'croissant',
+  'lumi',
+  'chillbyte',
+  'nox',
+]
+const extraLanguages = ['French', 'Spanish', 'Portuguese', 'Italian', 'Dutch', 'Polish', 'Japanese']
 export const largeLibrary = [
   ...clips,
   ...Array.from({ length: 114 }, (_, i) => {
     const date = new Date(Date.UTC(2026, 6, 1) - Math.floor(1280 * (i / 114) ** 1.5) * 86400000)
-    return sample(
+    const clip = sample(
       [
         titles[i % titles.length],
         date.toISOString().slice(0, 10),
         5 + ((i * 23) % 56),
         12 + ((i * 347) % 2137),
-        games[(i * 3 + Math.floor(i / 5)) % 5],
+        i % 4 === 2
+          ? extraGames[i % extraGames.length]
+          : games[(i * 3 + Math.floor(i / 5)) % games.length],
       ],
       i + clips.length,
     )
+    if (i % 3 === 1) clip.creator = extraCreators[i % extraCreators.length]
+    if (i % 3 === 0 || i % 11 === 1) clip.language = extraLanguages[i % extraLanguages.length]
+    return clip
   }),
 ]
 export type Clip = (typeof clips)[number]

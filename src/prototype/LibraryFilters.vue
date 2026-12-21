@@ -1,14 +1,30 @@
 <script setup lang="ts">
-import { facets, durations, type Library } from './library'
-const { lib, group = 'all' } = defineProps<{ lib: Library; group?: string }>()
+import { reactive, computed } from 'vue'
+import { ChevronDown, ChevronUp } from '@lucide/vue'
+import { facets, durations, type Library, type Facet } from './library'
+const { lib } = defineProps<{ lib: Library }>()
 const f = lib.filters
+const expanded = reactive(new Set<Facet>())
+const groups = computed(() =>
+  (Object.keys(facets) as Facet[]).map((key) => {
+    const options = lib.counts[key]
+    // Keep checked options visible even if other filters change their rank.
+    const top = options.filter((item, index) => index < 5 || f[key].includes(item.label))
+    return {
+      key,
+      title: facets[key],
+      items: expanded.has(key) ? options : top,
+      hidden: options.length - top.length,
+    }
+  }),
+)
 const monthNames = Array.from({ length: 12 }, (_, i) =>
   new Date(2026, i, 1).toLocaleString('en', { month: 'long' }),
 )
 </script>
 <template>
   <div class="filter-fields">
-    <div v-if="group === 'all' || group === 'date'" class="facet">
+    <div class="facet">
       <label
         >Date range
         <select
@@ -41,24 +57,28 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
         >
       </template>
     </div>
-    <template v-for="(title, key) in facets" :key="key">
-      <fieldset
-        class="facet"
-        v-if="group === 'all' || group === key || (group === 'more' && key === 'language')"
+    <fieldset v-for="{ key, title, items, hidden } in groups" :key="key" class="facet">
+      <legend>{{ title }}</legend>
+      <label v-for="item in items" :key="item.label" class="facet-option">
+        <input
+          type="checkbox"
+          v-model="f[key]"
+          :value="item.label"
+          :disabled="!item.count && !f[key].includes(item.label)"
+        />
+        {{ item.label }} <small>{{ item.count }}</small>
+      </label>
+      <button
+        v-if="hidden || expanded.has(key)"
+        class="plain facet-more"
+        :aria-expanded="expanded.has(key)"
+        @click="expanded.has(key) ? expanded.delete(key) : expanded.add(key)"
       >
-        <legend>{{ title }}</legend>
-        <label v-for="item in lib.counts[key]" :key="item.label" class="facet-option">
-          <input
-            type="checkbox"
-            v-model="f[key]"
-            :value="item.label"
-            :disabled="!item.count && !f[key].includes(item.label)"
-          />
-          {{ item.label }} <small>{{ item.count }}</small>
-        </label>
-      </fieldset>
-    </template>
-    <div class="facet" v-if="group === 'all' || group === 'more'">
+        {{ expanded.has(key) ? 'Show less' : 'Show more (' + hidden + ')' }}
+        <component :is="expanded.has(key) ? ChevronUp : ChevronDown" />
+      </button>
+    </fieldset>
+    <div class="facet">
       <label
         >Minimum views<input
           type="number"

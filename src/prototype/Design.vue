@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Compare library controls at /?variant=A|B|C&step=library&sample=large.
-import { ref, computed, watch } from 'vue'
+// Collapsible filters for the library prototype at /?variant=B&step=library&sample=large.
+import { ref, computed, watch, nextTick } from 'vue'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -67,6 +67,20 @@ const signedOut = computed(() =>
 const pendingLibrary = computed(() => state.value === 'loading' || state.value === 'partial')
 const keepLoaded = ref(false)
 const lib = useLibrary(clips, chosen)
+const panel = ref<HTMLElement>()
+function closePanel() {
+  lib.open = false
+  document.getElementById('filter-trigger')?.focus({ preventScroll: true })
+}
+watch(
+  () => lib.open,
+  async (open) => {
+    if (open) {
+      await nextTick()
+      panel.value?.focus({ preventScroll: true })
+    }
+  },
+)
 const filtered = computed(() => lib.filtered)
 const only = computed({ get: () => lib.filters.only, set: (value) => (lib.filters.only = value) })
 const visibleRows = computed(() => {
@@ -88,6 +102,7 @@ function toggle(id: number) {
   else chosen.value.add(id)
 }
 function resetFilters() {
+  lib.open = false
   lib.clear()
   lib.page = 1
   lib.sort = 'date'
@@ -239,7 +254,7 @@ function reset() {
     <main
       v-else-if="!f.page"
       class="container library-page"
-      :class="['browse-' + lib.layout, { 'library-pending': pendingLibrary }]"
+      :class="{ 'filters-open': lib.open, 'library-pending': pendingLibrary }"
     >
       <div class="pageTitle library-title">
         <h1>
@@ -257,20 +272,32 @@ function reset() {
         </button>
       </div>
       <LibraryTable>
-        <template #sidebar v-if="lib.layout === 1">
-          <aside class="filter-sidebar" :inert="pendingLibrary">
-            <div>
-              <strong><SlidersHorizontal />Filters</strong
-              ><button class="plain" @click="lib.clear()">Clear</button>
-            </div>
-            <LibraryFilters :lib="lib" />
-          </aside>
+        <template #sidebar>
+          <div class="filter-track" :inert="!lib.open || pendingLibrary">
+            <aside
+              id="filter-panel"
+              ref="panel"
+              class="filter-sidebar"
+              aria-label="Filter clips"
+              tabindex="-1"
+              @keydown.esc="closePanel"
+            >
+              <div>
+                <strong><SlidersHorizontal />Filters</strong>
+                <button class="plain" :disabled="!lib.activeCount" @click="lib.clearAdvanced()">
+                  Clear
+                </button>
+                <button class="plain" aria-label="Close filters" @click="closePanel"><X /></button>
+              </div>
+              <LibraryFilters :lib="lib" />
+            </aside>
+          </div>
         </template>
         <template #controls>
           <div :inert="pendingLibrary">
             <LibraryTools :lib="lib" />
             <LibraryPages v-if="filtered.length && !pendingLibrary" :lib="lib" />
-            <div v-else-if="pendingLibrary" class="pages-placeholder"></div>
+            <div v-else class="pages-placeholder"></div>
           </div>
         </template>
         <template #footer
@@ -305,7 +332,7 @@ function reset() {
                 :indeterminate="lib.onPage > 0 && lib.onPage < lib.rows.length"
                 @change="lib.bulk(false)"
               />
-              {{ lib.layout === 2 ? 'Visible' : 'This page' }} ({{ lib.rows.length }})
+              This page ({{ lib.rows.length }})
             </label>
             <button class="plain" @click="lib.bulk(true)">
               {{ lib.shown === filtered.length ? 'Deselect' : 'Select' }} all
@@ -459,7 +486,6 @@ function reset() {
     </dialog>
     <PrototypeSwitcher
       v-if="!preview"
-      v-model:layout="lib.layout"
       :stage="large && demoScreen === 'library' ? 'large' : demoScreen"
       :loading="loading"
       @scene="chooseScenario"
