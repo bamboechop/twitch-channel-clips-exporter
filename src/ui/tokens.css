@@ -64,7 +64,7 @@ body {
 .app .plain {
   background: transparent;
   border: 0;
-  padding: 0;
+  padding: 0 10px;
   color: var(--faint);
   min-height: 28px;
 }
