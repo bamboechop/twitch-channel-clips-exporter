@@ -267,3 +267,28 @@ test('distinguishes a single loaded clip from a complete inventory', async ({ pa
   await expect(page.getByRole('alert')).toContainText('1 clip loaded. Scan incomplete.')
   await expect(button(page, 'Select loaded clip')).toBeVisible()
 })
+
+test('keeps selection, filters and help reachable at 400% equivalent reflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 240 })
+  await openLibrary(
+    page,
+    Array.from({ length: 80 }, (_, i) => clip(i)),
+  )
+  await page.getByLabel('This page').check()
+  await button(page, 'Filters').click()
+  await page.getByLabel('Minimum views').fill('10')
+  await page.keyboard.press('Escape')
+  await button(page, 'How it works').click()
+  await page.getByRole('searchbox', { name: 'Search help' }).fill('offline')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'How it works')).toBeFocused()
+  await expect(button(page, 'Review export')).toBeEnabled()
+  await page.evaluate(() => window.scrollTo(0, 700))
+  await capture(page, 'reflow')
+  const previous = await page.evaluate(() => scrollY)
+  await button(page, 'How it works').evaluate((button) => (button as HTMLButtonElement).click())
+  await expect(page.getByRole('searchbox', { name: 'Search help' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await page.evaluate(() => scrollY)).toBe(previous)
+})
