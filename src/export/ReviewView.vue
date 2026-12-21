@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch, nextTick } from 'vue'
 import {
+  CircleStop,
+  FolderLock,
+  WifiOff,
   ArrowLeft,
   Check,
   CheckCircle2,
@@ -14,6 +17,8 @@ import {
 import { useApp } from '../app/context'
 import { clipTitle } from '../library/clips'
 import ClipThumbnail from '../library/ClipThumbnail.vue'
+import RecoveryActions from './RecoveryActions.vue'
+import TransferActions from './TransferActions.vue'
 import ThumbnailFan from './ThumbnailFan.vue'
 import ExportDetails from './ExportDetails.vue'
 import Destination from './ExportDestination.vue'
@@ -32,7 +37,7 @@ const {
   denied,
 } = review
 const checking = computed(() => v.value.phase === 'checking')
-const downloading = computed(() => v.value.phase === 'download')
+const downloading = computed(() => v.value.interrupted)
 const verifying = computed(() => v.value.phase === 'verify')
 const partial = computed(
   () =>
@@ -63,10 +68,21 @@ const percent = computed(() =>
 const title = computed(() => {
   if (!v.value.started) return 'Review export'
   if (checking.value) return 'Checking formats'
+  const state = v.value
+  if (state.phase === 'pausing') return 'Pausing export'
+  if (state.phase === 'paused') return 'Export paused'
+  if (state.phase === 'canceling') return 'Canceling export'
+  if (state.phase === 'canceled') return 'Export canceled'
+  if (state.phase === 'offline') return 'Connection lost'
+  if (state.phase === 'blocked')
+    return state.blocked ? 'Can’t save to this folder' : 'Folder access restored'
+  if (downloading.value && state.kind === 'retry') return 'Retrying files'
+  if (downloading.value && state.kind === 'remaining') return 'Downloading remaining files'
   if (downloading.value && v.value.additionalBatch)
     return v.value.total === 1 ? 'Downloading another file' : 'Downloading additional files'
   if (downloading.value) return 'Downloading files'
   if (verifying.value) return 'Checking your folder'
+  if (state.missing) return qty(state.missing) + ' missing'
   if (partial.value) return 'Export incomplete'
   if (verified.value) return v.value.verified === 1 ? 'File verified' : 'Files verified'
   return v.value.sent ? 'Sent to browser' : 'Files saved'
@@ -93,7 +109,12 @@ function picked(event: Event) {
 <template>
   <main
     class="export-view"
-    :class="{ issue: v.started && partial && !busy, success: verified && !busy }"
+    :class="{
+      issue:
+        (v.started && partial && !busy && v.phase !== 'paused') ||
+        ['offline', 'canceled', 'blocked'].includes(v.phase),
+      success: verified && !busy,
+    }"
   >
     <div class="guide-view">
       <div class="guide-panel">
@@ -114,6 +135,11 @@ function picked(event: Event) {
         </ol>
         <section class="guide-card">
           <ThumbnailFan v-if="!v.started" :selection="v.clips" />
+          <div v-else-if="['canceled', 'offline', 'blocked'].includes(v.phase)" class="guide-icon">
+            <CircleStop v-if="v.phase === 'canceled'" /><WifiOff
+              v-else-if="v.phase === 'offline'"
+            /><FolderLock v-else />
+          </div>
           <div
             v-else-if="downloading"
             class="progress-ring"
@@ -134,30 +160,43 @@ function picked(event: Event) {
             <template v-if="checking"
               >Checking video formats… {{ v.checked }} of {{ v.clips.length }}</template
             >
+            <template v-else-if="v.phase === 'canceled' || v.phase === 'blocked'"
+              >{{ v.sent + v.saved }} of {{ qty(v.overall) }}
+              {{ folderName ? 'saved' : 'sent to browser' }}</template
+            >
             <template v-else-if="downloading"
               >{{ v.done }} of {{ qty(v.total) }} processed{{
                 v.additionalBatch ? ' in this batch' : ''
               }}</template
             >
-            <template v-else-if="verifying"
-              >{{ v.checkedFiles }} of {{ qty(v.verifyingCount) }} checked in this pass</template
-            >
+            <template v-else-if="verifying">{{
+              v.verifyingCount
+                ? v.checkedFiles + ' of ' + qty(v.verifyingCount) + ' checked in this pass'
+                : 'Reading folder…'
+            }}</template>
             <template v-else-if="!v.started"
               >{{ qty(v.ready) }} from {{ qty(v.clips.length, 'clip') }}</template
             >
+            <template v-else-if="v.missing"
+              >{{ v.verified }} of {{ qty(v.overall) }} verified</template
+            >
             <template v-else
-              >{{ v.sent + v.saved }} of {{ qty(v.sent + v.saved + v.failed + v.ready + v.lost) }}
+              >{{ v.sent + v.saved }} of {{ qty(v.overall) }}
               {{ folderName ? 'saved' : 'sent to browser' }}</template
             >
           </p>
           <template v-if="downloading">
             <div v-if="v.current" class="guide-current">
+              <p v-if="v.phase === 'canceled'" class="next-clip">Continue from</p>
               <ClipThumbnail :clip="v.current.clip" /><strong>{{
                 clipTitle(v.current.clip)
               }}</strong>
               <p>{{ v.current.format }} {{ v.retrying ? '· Retrying transfer…' : '' }}</p>
             </div>
-            <p v-if="!v.additionalBatch" class="guide-note">
+            <p
+              v-if="!v.additionalBatch && !['canceled', 'blocked'].includes(v.phase)"
+              class="guide-note"
+            >
               {{ v.sent + v.saved }} {{ folderName ? 'saved' : 'sent to browser' }} ·
               {{ v.failed }} failed
             </p>
@@ -167,7 +206,13 @@ function picked(event: Event) {
               about {{ Math.ceil(metrics.seconds) }} s of transfer left
             </p>
           </template>
-          <div v-if="(downloading && v.additionalBatch) || verifying" class="guide-note">
+          <div
+            v-if="
+              (downloading && v.additionalBatch && !['canceled', 'blocked'].includes(v.phase)) ||
+              verifying
+            "
+            class="guide-note"
+          >
             <strong>Overall</strong>
             <p>
               {{ v.sent + v.saved }} of {{ qty(v.scheduled) }}
@@ -178,19 +223,15 @@ function picked(event: Event) {
             <p v-if="v.unavailableScheduled">{{ qty(v.unavailableScheduled) }} now unavailable</p>
             <p v-if="v.unresolved">{{ qty(v.unresolved, 'clip') }} still unresolved</p>
           </div>
-          <template v-if="downloading">
+          <TransferActions v-if="downloading" />
+          <template v-else-if="verifying">
             <p class="guide-note">
-              {{
-                folderName
-                  ? 'Saving to ' + folderName + '.'
-                  : 'Progress ends at browser handoff. Check your browser for disk progress.'
-              }}
-              Keep this tab open.
+              Comparing each video with its receipt locally. Nothing is uploaded.
             </p>
+            <div class="export-actions">
+              <button class="primary" @click="review.stopChecking">Stop checking</button>
+            </div>
           </template>
-          <p v-else-if="verifying" class="guide-note">
-            Comparing each saved video with its receipt. Nothing is uploaded.
-          </p>
           <template v-else>
             <div class="file-counts">
               <template v-if="!v.started">
@@ -202,7 +243,7 @@ function picked(event: Event) {
                 </div>
               </template>
               <template v-else>
-                <p>
+                <p v-if="v.failed || v.mismatched > v.missing || (!v.missing && v.verified)">
                   {{ v.verified }} verified · {{ qty(v.failed, 'transfer') }} failed ·
                   {{ qty(v.mismatched, 'verification issue') }}
                 </p>
@@ -215,7 +256,7 @@ function picked(event: Event) {
                 </p>
               </template>
               <p v-if="checking" aria-hidden="true"><i class="ghost" /></p>
-              <template v-else>
+              <template v-else-if="!v.started || v.lost">
                 <p v-for="c in v.counts.filter((c) => c.missing)" :key="c.format">
                   {{ qty(c.missing, 'clip') }} {{ c.missing === 1 ? 'has' : 'have' }} no
                   {{ c.format }} version.
@@ -244,9 +285,8 @@ function picked(event: Event) {
             </p>
             <Destination v-if="!v.started && (checking || v.ready > 0)" />
             <template v-if="v.started">
-              <p v-if="v.sent" class="guide-note">
-                Check your browser’s downloads for saved files. Restore your download settings when
-                finished.
+              <p v-if="verified && v.sent" class="guide-note">
+                All files match. You can restore your download settings now.
               </p>
               <p v-if="folderName" class="guide-note">Destination · {{ folderName }}</p>
               <div v-if="v.manual" class="manual">
@@ -258,9 +298,12 @@ function picked(event: Event) {
                     :disabled="busy"
                     @change="picked"
                 /></label>
-                <p v-if="v.mismatched">File does not match. Choose the downloaded MP4.</p>
+                <p v-if="v.mismatched && !v.missing && !v.unreadable">
+                  File does not match. Choose the downloaded MP4.
+                </p>
               </div>
             </template>
+            <RecoveryActions v-if="v.phase === 'results'" />
             <p v-if="v.issue" role="alert">{{ v.issue }}</p>
             <div v-if="v.phase === 'results' && v.pendingVerification" class="export-actions">
               <button
@@ -285,7 +328,7 @@ function picked(event: Event) {
           </template>
           <p v-if="error" role="alert">{{ error }}</p>
         </section>
-        <button class="plain guide-back" :disabled="busy" @click="back">
+        <button class="guide-back" :class="verified ? 'primary' : 'plain'" @click="back">
           <ArrowLeft />Back to library
         </button>
       </div>

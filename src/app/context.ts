@@ -1,4 +1,4 @@
-import { computed, inject, nextTick, provide, watch, type InjectionKey } from 'vue'
+import { ref, readonly, computed, inject, nextTick, provide, watch, type InjectionKey } from 'vue'
 import { useSession } from './useSession'
 import { usePreferences } from './preferences'
 import { useInventory } from '../library/useInventory'
@@ -18,6 +18,38 @@ function createAppState() {
         : 'library'
       : auth.phase.value,
   )
+  type Action = 'cancel' | 'back' | 'signout' | 'retry'
+  const confirmation = ref<{ action: Action; index?: number }>()
+  function ask(action: Action, index?: number) {
+    if (confirmation.value) return
+    if (action === 'signout' && !review.active.value) return auth.reset()
+    if (action === 'back' && !(review.atRisk.value || review.busy.value)) return leave()
+    if (
+      action === 'retry' &&
+      !review.view.value.retries.some(
+        (r) =>
+          (index === undefined || r.index === index) &&
+          ['Missing', 'Mismatch'].includes(r.verification),
+      )
+    )
+      return review.retry(index)
+    review.hold()
+    confirmation.value = { action, index }
+  }
+  function dismiss() {
+    confirmation.value = undefined
+    review.release()
+  }
+  function confirm() {
+    const choice = confirmation.value
+    if (!choice) return
+    confirmation.value = undefined
+    if (choice.action === 'signout') return auth.reset()
+    if (choice.action === 'back') return leave()
+    if (choice.action === 'cancel') review.cancel()
+    review.release()
+    if (choice.action === 'retry') void review.retry(choice.index)
+  }
   let libraryScroll = 0
   let reviewTrigger: HTMLElement | undefined
 
@@ -26,6 +58,7 @@ function createAppState() {
     (phase) => {
       if (phase === 'authenticated') void load()
       else {
+        confirmation.value = undefined
         library.reset()
         inventory.reset()
         review.reset()
@@ -51,8 +84,8 @@ function createAppState() {
     void review.open(session, clips, prefs.value.format)
     void nextTick(() => window.scrollTo(0, 0))
   }
-  async function back() {
-    if (!review.back()) return
+  async function leave() {
+    review.reset()
     await nextTick()
     window.scrollTo(0, libraryScroll)
     reviewTrigger?.focus({ preventScroll: true })
@@ -85,7 +118,11 @@ function createAppState() {
     review,
     busy: review.busy,
     openReview,
-    back,
+    back: () => ask('back'),
+    ask,
+    confirmation: readonly(confirmation),
+    dismiss,
+    confirm,
   }
 }
 const key: InjectionKey<ReturnType<typeof createAppState>> = Symbol('exporter')

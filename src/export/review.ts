@@ -61,6 +61,9 @@ export class ExportReview {
   #writing = false
   #check?: AbortController
   #destinationIssue = ''
+  get direct() {
+    return !!this.#destination?.folder
+  }
   get blocked() {
     return !!this.#destinationIssue
   }

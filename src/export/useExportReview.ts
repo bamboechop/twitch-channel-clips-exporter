@@ -4,32 +4,80 @@ import type { TwitchSession } from '../twitch/session'
 import type { Clip } from '../library/clips'
 import type { Format } from '../app/preferences'
 import { errorMessage } from '../app/useSession'
-import { ExportReview, eligible, type Job } from './review'
+import { ExportReview, eligible, retryable, type Job } from './review'
 
 function status(job: Job) {
+  if (job.transfer === 'Downloading') return job.transfer
+  if (job.availability !== 'Ready') return job.availability
+  if (job.transfer === 'Failed') return 'Failed'
   if (job.verification !== 'Unchecked') return job.verification
   if (job.transfer !== 'Pending') return job.transfer
   return job.availability
 }
 function present(engine: ExportReview) {
   const { jobs, clips, formats, current, phase } = engine
-  const rows = clips.map((clip, i) => ({
-    clip,
-    statuses: formats.map((_, k) => status(jobs[i * formats.length + k])),
-  }))
+  const remaining = new Set(engine.remaining)
+  const interrupted = [
+    'download',
+    'pausing',
+    'paused',
+    'offline',
+    'canceling',
+    'canceled',
+    'blocked',
+  ].includes(phase)
+  function label(job: Job) {
+    if (interrupted && remaining.has(job)) {
+      if (phase === 'canceled') return 'Canceled'
+      if (phase === 'paused' && current === job) return 'Paused'
+      if (job.transfer !== 'Downloading' && job.transfer !== 'Failed') return 'Queued'
+    }
+    return status(job)
+  }
+  const rows = clips.map((clip, i) => {
+    const indices = formats.map((_, k) => i * formats.length + k)
+    const statuses = indices.map((index) => label(jobs[index]))
+    return {
+      clip,
+      statuses,
+      indices,
+      issue: statuses.some((s) =>
+        ['Failed', 'Missing', 'Mismatch', 'Unreadable', 'Could not check'].includes(s),
+      ),
+    }
+  })
+  if (phase === 'results') rows.sort((a, b) => Number(b.issue) - Number(a.issue))
+  const retries = jobs.flatMap((job, index) =>
+    retryable(job)
+      ? [{ index, clip: job.clip, format: job.format, verification: job.verification }]
+      : [],
+  )
   const ready = jobs.filter(eligible)
   const lost = jobs.filter((j) => j.scheduled && j.availability !== 'Ready').length
   const unavailable = jobs.filter((j) => j.availability === 'Unavailable')
-  const unresolved = rows.filter((r) => r.statuses.includes('Could not check')).length
+  const unresolved = new Set(
+    jobs.filter((j) => j.availability === 'Could not check').map((j) => j.clip),
+  ).size
   const checking = rows.filter((r) => r.statuses.includes('Checking')).length
-  const sent = jobs.filter((j) => j.transfer === 'Sent to browser')
-  const saved = jobs.filter((j) => j.transfer === 'Saved').length
+  const receipts = jobs.filter((j) => j.receipt)
+  const sent = engine.direct ? [] : receipts
+  const saved = engine.direct ? receipts.length : 0
   const verified = jobs.filter((j) => j.verification === 'Verified').length
   const failed = jobs.filter((j) => j.transfer === 'Failed').length
   const mismatched = jobs.filter(
-    (j) => j.verification === 'Mismatch' || j.verification === 'Unreadable',
+    (j) =>
+      j.verification === 'Missing' ||
+      j.verification === 'Mismatch' ||
+      j.verification === 'Unreadable',
   ).length
   return {
+    interrupted,
+    remaining: remaining.size,
+    retries,
+    missing: jobs.filter((j) => j.verification === 'Missing').length,
+    unreadable: jobs.filter((j) => j.verification === 'Unreadable').length,
+    kind: engine.batchKind,
+    overall: jobs.filter((j) => j.scheduled || eligible(j)).length,
     clips,
     formats,
     rows,
@@ -81,8 +129,31 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
   const pick = directoryPicker()
   let folder: FileSystemDirectoryHandle | undefined
   let request: { engine: ExportReview; session: TwitchSession } | undefined
+  let online = navigator.onLine
+  let recoveryTimer: ReturnType<typeof setTimeout> | undefined
+  function scheduleRecovery(ms: number) {
+    clearTimeout(recoveryTimer)
+    if (online && request?.engine.phase === 'offline' && !busy.value)
+      recoveryTimer = setTimeout(() => {
+        if (online && request?.engine.phase === 'offline') void run((e) => e.reconnect())
+      }, ms)
+  }
+  function offline() {
+    online = false
+    clearTimeout(recoveryTimer)
+    request?.engine.disconnect()
+  }
+  function wake() {
+    online = navigator.onLine
+    if (online) scheduleRecovery(0)
+  }
+  window.addEventListener('offline', offline)
+  window.addEventListener('online', wake)
+  window.addEventListener('focus', wake)
+  document.addEventListener('visibilitychange', wake)
   let timer: ReturnType<typeof setInterval> | undefined
   function reset() {
+    clearTimeout(recoveryTimer)
     request?.engine.dispose()
     clearInterval(timer)
     view.value = request = folder = undefined
@@ -94,6 +165,11 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
     const current = request
     if (!current || busy.value) return
     busy.value = true
+    clearTimeout(recoveryTimer)
+    timer = setInterval(() => {
+      if (current === request) metrics.value = current.engine.metrics()
+    }, 300)
+    const recovering = current.engine.phase === 'offline'
     error.value = ''
     try {
       current.session.guard()
@@ -109,6 +185,7 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
         metrics.value = {}
         view.value = present(current.engine)
         busy.value = false
+        scheduleRecovery(recovering ? 10000 : 0)
       }
     }
   }
@@ -121,6 +198,7 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
       if (request?.engine === engine) {
         metrics.value = {}
         view.value = present(engine)
+        if (!online && engine.phase === 'download') engine.disconnect()
       }
     })
     request = { engine, session }
@@ -134,16 +212,6 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
       !!(state.unverified || state.unresolved || state.failed || state.ready || state.lost)
     )
   })
-  function back() {
-    if (
-      busy.value ||
-      (atRisk.value &&
-        !window.confirm('Return to the library and discard export progress and receipts?'))
-    )
-      return false
-    reset()
-    return true
-  }
   function choose() {
     if (!pick || view.value?.started) return
     return run(async (engine, session) => {
@@ -171,12 +239,7 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
   }
   function send() {
     if (denied.value) return
-    return run(async (engine) => {
-      timer = setInterval(() => {
-        if (request?.engine === engine) metrics.value = engine.metrics()
-      }, 300)
-      await engine.send(folder)
-    })
+    return run((engine) => engine.send(folder))
   }
   function checkFile(file: File) {
     return run((engine) => engine.checkFile(file))
@@ -198,6 +261,10 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
   )
   onScopeDispose(() => {
     reset()
+    window.removeEventListener('offline', offline)
+    window.removeEventListener('online', wake)
+    window.removeEventListener('focus', wake)
+    document.removeEventListener('visibilitychange', wake)
     window.removeEventListener('beforeunload', warnBeforeUnload)
   })
   return {
@@ -212,7 +279,20 @@ export function useExportReview(onSessionEnd: (session: TwitchSession, error: un
     supportsFolder: !!pick,
     open,
     reset,
-    back,
+    atRisk,
+    hold: () => request?.engine.hold(),
+    release: () => {
+      request?.engine.release()
+      scheduleRecovery(0)
+    },
+    pause: () => request?.engine.pause(),
+    cancel: () => request?.engine.cancel(),
+    resume: () => run((e) => e.resume()),
+    restoreAccess: () => run((e) => e.restoreAccess()),
+    continueRemaining: () => run((e) => e.continueRemaining()),
+    retry: (index?: number) => run((e) => e.retry(index)),
+    verifyFolder: (files?: File[]) => run((e) => e.verifyFolder(files)),
+    stopChecking: () => request?.engine.stopChecking(),
     check,
     send,
     choose,

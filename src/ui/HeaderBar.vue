@@ -11,11 +11,7 @@ import {
   DialogClose,
 } from 'reka-ui'
 import { useApp } from '../app/context'
-const { login, reset, busy, screen } = useApp()
-function signOut() {
-  const prompt = busy.value ? 'Stop this export and sign out?' : 'Sign out and clear this export?'
-  if (screen.value !== 'review' || window.confirm(prompt)) reset()
-}
+const { login, ask } = useApp()
 </script>
 <template>
   <header class="top" :class="{ 'signed-in': login }">
@@ -41,7 +37,7 @@ function signOut() {
           ><span class="account-divider" aria-hidden="true"></span
           ><b class="avatar" aria-hidden="true">{{ login.slice(0, 1).toUpperCase() }}</b
           ><strong>{{ login }}</strong
-          ><button class="plain" aria-label="Sign out" @click="signOut">
+          ><button class="plain" aria-label="Sign out" @click="ask('signout')">
             <LogOut /></button></template
         ><a
           v-else
