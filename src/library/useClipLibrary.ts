@@ -86,6 +86,12 @@ export function useClipLibrary(
   const sorted = computed<readonly LibraryClip[]>(() =>
     table.getSortedRowModel().rows.map((row) => row.original),
   )
+  const range = computed(() => {
+    const start = (page.value - 1) * pageSize.value
+    return rows.value.length
+      ? `${start + 1}–${start + rows.value.length} of ${sorted.value.length}`
+      : ''
+  })
   const onPage = computed(() => rows.value.filter((clip) => selected.value.has(clip.id)).length)
   const years = computed(() =>
     [...new Set(indexed.value.map(({ timestamp }) => String(new Date(timestamp).getFullYear())))]
@@ -192,7 +198,7 @@ export function useClipLibrary(
     pages,
     rows,
     sorted,
-    start: computed(() => (page.value - 1) * pageSize.value),
+    range,
     shown: computed(() =>
       data.value.reduce((n, clip) => n + Number(selected.value.has(clip.id)), 0),
     ),

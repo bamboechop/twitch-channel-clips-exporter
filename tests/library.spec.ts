@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { clip } from './support/clips'
 import { openLibrary } from './support/library'
 const fixtures = Array.from({ length: 137 }, (_, i) => clip(i))
@@ -6,6 +6,98 @@ const rows = (page: Page) => page.locator('.clip-grid .item:not(.placeholder-row
 const topPages = (page: Page) => page.getByRole('navigation', { name: 'Clip pages', exact: true })
 const search = (page: Page) => page.getByRole('searchbox', { name: 'Search clips' })
 const pick = (page: Page) => rows(page).getByRole('checkbox')
+
+async function expectVisibleFocus(control: Locator) {
+  await expect(control).toBeFocused()
+  await expect(control).toBeInViewport({ ratio: 1 })
+  expect(
+    await control.evaluate((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect()
+      return (
+        el.matches(':focus-visible') &&
+        [top + 2, bottom - 2].every((y) =>
+          el.contains(document.elementFromPoint((left + right) / 2, y)),
+        )
+      )
+    }),
+  ).toBe(true)
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+  [768, 460],
+  [320, 240],
+]) {
+  test('keyboard pagination at ' + width + 'x' + height, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openLibrary(page, fixtures.slice(0, 80))
+    const bottom = page.getByRole('navigation', { name: 'Clip pages below list' })
+    const selection = page.getByLabel('This page')
+    const top = topPages(page)
+    const short = height <= 550
+    await expect(top).toHaveCount(short ? 0 : 1)
+    const announcements = page
+      .getByRole('status')
+      .or(page.locator('[aria-live="polite"], [aria-live="assertive"]'))
+      .filter({ hasText: /\d+–\d+ of 80/ })
+    async function checkPage(range: string, focus: Locator) {
+      await expect(bottom).toContainText(range)
+      await expect(announcements).toHaveCount(1)
+      await expect(announcements).toHaveText(range)
+      await expect(announcements).toBeVisible()
+      await expect(announcements).toHaveRole('status')
+      await expect(announcements).not.toHaveAttribute('aria-live', 'off')
+      await expectVisibleFocus(focus)
+    }
+    await bottom.getByLabel('Jump to page').focus()
+    await page.keyboard.press('Tab')
+    await expect(bottom.getByLabel('Next page')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(rows(page)).toHaveCount(25)
+    await checkPage('26–50 of 80', selection)
+    await page.keyboard.press('Shift+Tab')
+    await expectVisibleFocus(
+      short ? page.getByLabel('Sort', { exact: true }) : top.getByLabel('Next page'),
+    )
+    await page.keyboard.press('Tab')
+    await expectVisibleFocus(selection)
+    await page.keyboard.press('Tab')
+    await expectVisibleFocus(page.getByRole('button', { name: /Select all 80 matching/ }))
+    await bottom.getByLabel('Previous page').press('Enter')
+    await checkPage('1–25 of 80', selection)
+    await bottom.getByLabel('Jump to page').press('ArrowDown')
+    await checkPage('26–50 of 80', selection)
+    await bottom.getByLabel('Clips per page').press('ArrowDown')
+    await checkPage('1–50 of 80', selection)
+    if (!short) {
+      const size = top.getByLabel('Clips per page')
+      const jump = top.getByLabel('Jump to page')
+      const next = top.getByLabel('Next page')
+      const previous = top.getByLabel('Previous page')
+      await size.press('ArrowUp')
+      await checkPage('1–25 of 80', size)
+      await next.press('Enter')
+      await checkPage('26–50 of 80', next)
+      await page.keyboard.press('Tab')
+      await expectVisibleFocus(selection)
+      await page.keyboard.press('Shift+Tab')
+      await expectVisibleFocus(next)
+      await jump.press('ArrowDown')
+      await checkPage('51–75 of 80', jump)
+      await previous.press('Enter')
+      await checkPage('26–50 of 80', previous)
+      await previous.press('Enter')
+      await checkPage('1–25 of 80', selection)
+      await jump.press('End')
+      await checkPage('76–80 of 80', jump)
+    }
+    await search(page).fill('Highlight 012')
+    await expect(search(page)).toBeFocused()
+    await expect(rows(page)).toHaveCount(1)
+    await expect(pick(page)).toHaveAccessibleName('Select clip: Highlight 012')
+  })
+}
 
 test('selects across pages, keeps hidden selections, and restores the library from review', async ({
   page,
