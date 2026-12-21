@@ -1,5 +1,6 @@
 <template>
   <div class="workspace">
+    <slot name="sidebar" />
     <div class="flexible">
       <div class="library-controls"><slot name="controls" /></div>
       <div class="sheet">
@@ -8,7 +9,6 @@
       </div>
       <slot name="footer" />
     </div>
-    <slot name="sidebar" />
     <aside class="basket"><slot name="selection" /></aside>
   </div>
 </template>
