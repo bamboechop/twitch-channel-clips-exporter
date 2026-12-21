@@ -7,11 +7,11 @@ const {
   prefs,
   library: { start, page, pages, rows, sorted, go, size },
 } = useApp()
-defineProps<{ label: string }>()
+defineProps<{ label: string; announce?: boolean }>()
 </script>
 <template>
   <nav class="library-pages" :aria-label="label">
-    <span aria-live="polite"
+    <span :aria-live="announce ? 'polite' : 'off'"
       >{{ rows.length ? start + 1 : 0 }}–{{ start + rows.length }} of {{ sorted.length }}</span
     >
     <label>

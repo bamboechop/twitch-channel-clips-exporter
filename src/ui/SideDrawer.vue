@@ -121,7 +121,7 @@ html:has(.side-drawer[open]) {
   letter-spacing: -0.6px;
   line-height: 1.2;
 }
-.side-drawer h3 {
+.app .side-drawer h3 {
   margin: 24px 0 10px;
   font-size: 15px;
 }
@@ -129,13 +129,20 @@ html:has(.side-drawer[open]) {
   color: #c2bfce;
   line-height: 1.55;
 }
-.side-drawer p + p,
-.topic-guide details p {
+.app .side-drawer p + p,
+.app .topic-guide details p {
   margin-top: 10px;
 }
 .side-drawer a,
 .topic-guide summary::marker {
   color: var(--accent);
+}
+.app .topic-guide .find:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.app .topic-guide .find input:focus-visible {
+  outline: none;
 }
 .topic-guide .find {
   width: 100%;
@@ -151,6 +158,11 @@ html:has(.side-drawer[open]) {
 }
 .topic-guide p {
   font-size: 13px;
+}
+@media (max-width: 450px) {
+  html:has(.side-drawer[open]) {
+    scrollbar-gutter: auto !important;
+  }
 }
 @media (max-width: 640px) {
   .side-drawer > div {

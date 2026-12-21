@@ -498,6 +498,7 @@ test('shows browser-specific guidance or handles picker dismissal, denial, colli
     )
   })
   expect(preserved).toBe(true)
+  await expect(page.locator('.session-notice')).toContainText('Files saved and verified')
   await capture(page, 'verified')
 })
 
@@ -677,6 +678,7 @@ test('holds scheduling during confirmation, pauses at 14 and continues only 21 c
   await button(page, 'Cancel export').click()
   await expect(page.getByText('Export canceled')).toBeVisible()
   await expect(page.locator('.status.Canceled')).toHaveCount(21)
+  await expect(page.locator('.session-notice')).toContainText('Canceled.')
   await captureRecovery(page, 'canceled')
   await button(page, 'Back to library').click()
   await captureRecovery(page, 'return')
@@ -719,6 +721,7 @@ test('browser directory verification stages results, retries just three missing 
   }
   await select('Verify folder')
   await expect(page.locator('.status.Missing')).toHaveCount(3)
+  await expect(page.locator('.session-notice')).toContainText('missing')
   await expect(page.locator('.status.Verified')).toHaveCount(32)
   await captureRecovery(page, 'missing')
   await page.getByLabel('Filter by status').selectOption({ label: 'Missing' })
@@ -861,7 +864,9 @@ test('stops on full disk, requires access and explicit continuation and rechecks
   await expect(button(page, 'Check folder access')).toBeEnabled()
   await expect(page.locator('.status.Verified')).toHaveCount(1)
   await captureRecovery(page, 'destination')
+  await expect(page.locator('.session-notice')).toContainText('free space')
   await button(page, 'Check folder access').click()
+  await expect(page.locator('.session-notice')).toContainText('access restored')
   await events(page, 'online', 'focus')
   expect(requests).toHaveLength(2)
   await button(page, 'Download 3 remaining files').click()

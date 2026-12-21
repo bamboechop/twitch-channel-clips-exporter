@@ -51,6 +51,8 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
         <label
           >From<input
             type="date"
+            :aria-invalid="badDates"
+            :aria-describedby="badDates ? 'date-error' : undefined"
             :value="f.from"
             @input="setFilters({ from: ($event.target as HTMLInputElement).value })"
             :max="f.to"
@@ -58,11 +60,15 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
         <label
           >Through<input
             type="date"
+            :aria-invalid="badDates"
+            :aria-describedby="badDates ? 'date-error' : undefined"
             :value="f.to"
             @input="setFilters({ to: ($event.target as HTMLInputElement).value })"
             :min="f.from"
         /></label>
-        <small v-if="badDates" role="alert">Choose an end date on or after the start date.</small>
+        <small id="date-error" v-if="badDates" role="alert"
+          >Choose an end date on or after the start date.</small
+        >
       </template>
     </div>
     <fieldset v-for="{ key, title, items, hidden } in groups" :key="key" class="facet">

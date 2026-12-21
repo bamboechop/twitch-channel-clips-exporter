@@ -3,8 +3,12 @@ import { computed, ref, watch, watchPostEffect } from 'vue'
 import { CheckCircle2, CircleAlert, History, Info, TriangleAlert, X } from '@lucide/vue'
 import { useApp } from './context'
 import SideDrawer from '../ui/SideDrawer.vue'
-const { messages, visible, dismiss, open, pause, resume } = useApp().activity
+const { messages, visible, dismiss, open, pause, resume, alreadyAnnounced } = useApp().activity
 const latest = computed(() => messages.value[0])
+// Connection loss, cancellation, access errors and expiry already have inline live regions.
+const announcement = computed(() =>
+  visible.value && latest.value && !alreadyAnnounced.value ? latest.value[1] : '',
+)
 const icons = { success: CheckCircle2, error: CircleAlert, info: Info, warning: TriangleAlert }
 const notice = ref<HTMLElement>()
 // Lift the notice only where it would cover a primary action on a small screen.
@@ -30,7 +34,10 @@ watchPostEffect((onCleanup) => {
         bottom = innerHeight - rect.top + 8
       }
     }
-    el.style.bottom = Math.min(bottom, Math.max(0, innerHeight - box.height - 4)) + 'px'
+    el.style.setProperty(
+      '--lift',
+      Math.min(bottom, Math.max(0, innerHeight - box.height - 4)) + 'px',
+    )
   }
   const observer = new ResizeObserver(position)
   observer.observe(el)
@@ -47,7 +54,10 @@ watchPostEffect((onCleanup) => {
   })
 })
 function close() {
-  if (notice.value?.contains(document.activeElement))
+  if (
+    notice.value?.contains(document.activeElement) &&
+    document.activeElement?.matches(':focus-visible')
+  )
     document.querySelector<HTMLElement>('header [aria-label="Session activity"]')?.focus()
   dismiss()
 }
@@ -63,9 +73,7 @@ watch([open, latest], () => {
 })
 </script>
 <template>
-  <span class="sr-only" role="status" aria-atomic="true">{{
-    visible && latest && !['warning', 'error'].includes(latest[0]) ? latest[1] : ''
-  }}</span>
+  <span class="sr-only" role="status" aria-atomic="true">{{ announcement }}</span>
   <div
     v-if="visible && latest"
     ref="notice"
@@ -77,7 +85,7 @@ watch([open, latest], () => {
     @focusout="onBlur"
   >
     <component :is="icons[latest[0]]" />
-    <span>{{ latest[1] }}</span>
+    <span :aria-hidden="!!announcement">{{ latest[1] }}</span>
     <button class="plain" aria-haspopup="dialog" @click="open = true"><History />Activity</button>
     <button class="plain" aria-label="Dismiss message" @click="close"><X /></button>
   </div>
@@ -116,7 +124,7 @@ ol {
   border-radius: 13px;
   box-shadow: 0 12px 40px #0007;
   font-size: 14px;
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: max(var(--lift, 24px), env(safe-area-inset-bottom));
   left: min(24px, 4vw);
 }
 .session-notice span {
@@ -149,7 +157,7 @@ ol {
     padding: 9px;
     gap: 6px;
     font-size: 13px;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(var(--lift, 10px), env(safe-area-inset-bottom));
   }
   .session-notice .plain {
     gap: 4px;

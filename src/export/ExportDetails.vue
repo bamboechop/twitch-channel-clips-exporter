@@ -10,6 +10,7 @@ const {
   review: { view, busy },
 } = useApp()
 const retryIndices = computed(() => new Set(view.value.retries.map((r) => r.index)))
+const searchInput = ref<HTMLInputElement>()
 const search = ref(''),
   filter = ref('all')
 const states = computed(() => new Set(view.value.rows.flatMap((row) => row.statuses)))
@@ -21,6 +22,7 @@ const rows = computed(() =>
   ),
 )
 function clear() {
+  searchInput.value?.focus()
   search.value = ''
   filter.value = 'all'
 }
@@ -31,10 +33,13 @@ const names = { landscape: 'Landscape', portrait: 'Portrait' }
     <div class="queue-tools browse-tools">
       <div class="details-heading">
         <h2>Clip list</h2>
-        <span aria-live="polite">{{ rows.length }} of {{ view.clips.length }}</span>
+        <span :aria-live="busy ? 'off' : 'polite'"
+          >{{ rows.length }} of {{ view.clips.length }}</span
+        >
       </div>
       <label class="find"
         ><Search /><input
+          ref="searchInput"
           v-model="search"
           type="search"
           placeholder="Find a clip in this export"

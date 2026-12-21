@@ -171,7 +171,7 @@ watch(
         <div ref="controls" class="library-controls">
           <div :inert="pending">
             <LibraryTools v-model:open="open" />
-            <LibraryPages v-if="sorted.length && !pending" label="Clip pages" />
+            <LibraryPages v-if="sorted.length && !pending" label="Clip pages" announce />
             <div v-else class="pages-placeholder"></div>
           </div>
         </div>

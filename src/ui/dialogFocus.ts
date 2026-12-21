@@ -10,6 +10,7 @@ export function cycleFocus(event: KeyboardEvent) {
     last = items.at(-1)
   if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
     event.preventDefault()
-    ;(event.shiftKey ? last : first)?.focus()
+    const target = event.shiftKey ? last : first
+    target?.focus()
   }
 }

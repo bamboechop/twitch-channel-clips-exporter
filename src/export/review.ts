@@ -505,7 +505,8 @@ export class ExportReview {
         await this.ready(true, signal)
         signal.throwIfAborted()
       }
-      this.reconnecting = reconnecting = false
+      this.reconnecting = false
+      reconnecting = false
       await destination.check()
       this.#stage = 'idle'
       signal.throwIfAborted()

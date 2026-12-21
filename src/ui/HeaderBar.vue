@@ -106,12 +106,6 @@ const drawer = ref<'How it works' | 'Privacy'>()
     font-size: 12px;
     letter-spacing: -0.3px;
   }
-  .signed-in .welcome-links {
-    gap: 4px;
-  }
-  .signed-in .welcome-links .plain {
-    padding-inline: 4px;
-  }
 }
 @media (max-width: 365px) {
   .top.signed-in .wordmark img {

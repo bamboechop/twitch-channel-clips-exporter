@@ -398,3 +398,30 @@ html:has(.filter-drawer[open]) {
     display: none;
   }
 }
+
+.facet-option {
+  overflow-wrap: anywhere;
+}
+.app .facet-option input {
+  flex: none;
+}
+.library-pages select {
+  max-width: 100%;
+}
+.library-pages label {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .app .library-page .item :focus-visible {
+    scroll-margin-top: 210px;
+  }
+  .app .library-page .library-title h1 {
+    font-size: clamp(16px, 5vw, 23px);
+  }
+  .library-pages button.plain {
+    flex: none;
+  }
+  .filter-drawer footer {
+    flex-wrap: wrap;
+  }
+}

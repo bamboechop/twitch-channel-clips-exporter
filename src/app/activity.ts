@@ -12,7 +12,7 @@ const catalog = {
   unreadable: ['error', 'Some files could not be read. Check access.'],
   failed: ['error', 'Some transfers failed. Review the file list.'],
   incomplete: ['warning', 'Batch finished with outstanding checks or files.'],
-  canceled: ['warning', 'Export canceled. Progress stays in this tab.'],
+  canceled: ['warning', 'Canceled. You can continue in this tab.'],
   continued: ['info', 'Continuing with remaining files.'],
   retried: ['info', 'Retry sent to browser. Check your downloads list.'],
   retriedSaved: ['success', 'Retried files saved and verified.'],
@@ -38,7 +38,7 @@ export function useActivity() {
   }
   function notify(event: Event) {
     events.value = [event, ...events.value].slice(0, 8)
-    visible.value = !open.value
+    if (!open.value) visible.value = true
     resume()
   }
   function clear() {
@@ -49,6 +49,9 @@ export function useActivity() {
   onScopeDispose(clear)
   return {
     messages: computed(() => events.value.map((key) => catalog[key])),
+    alreadyAnnounced: computed(() =>
+      ['offline', 'canceled', 'blocked', 'expiring', 'restored'].includes(events.value[0]),
+    ),
     visible: readonly(visible),
     open,
     notify,

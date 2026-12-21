@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { cycleFocus } from './dialogFocus'
 import { X } from '@lucide/vue'
 defineProps<{
   title: string
@@ -19,6 +20,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <dialog
+    @keydown.tab="cycleFocus"
     class="confirm-dialog"
     ref="dialog"
     aria-labelledby="confirm-title"
@@ -89,6 +91,7 @@ footer {
 }
 footer button {
   flex: 1;
+  white-space: normal;
 }
 .confirm-dialog .confirm-action {
   background: #4b232e;
