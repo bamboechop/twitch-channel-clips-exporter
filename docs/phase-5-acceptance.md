@@ -37,10 +37,9 @@ The layout matrix covers 320 × 568, 390 × 844, 768 × 460, 1024 × 768, 1440 �
 - [ ] Check the suggested help topic, expanded answers, no-match recovery, Privacy links, notification dismissal and the eight newest activity entries. Check meaningful announcements without repeated progress chatter. Confirm essential errors remain on screen after a message disappears.
 - [ ] Inspect contrast, focus visibility and sticky controls at 200% and 400% browser zoom, a short window and phone widths down to 320 CSS pixels. Try reduced motion, high contrast, touch, wheel and drag. Check the right-side drawer and unobstructed export actions. Automated tests do not establish WCAG conformance.
 
-## Before Phase 6
+## Handoff to Phase 6
 
-- [ ] Complete the [hosting contract and privacy review](hosting.md). Supply operator identity and contact, rights and deletion procedures, host and processor information, actual log fields, retention, backups and any necessary legal disclosures. Review content rights, storage and third-party embeds. Update the notice before public use.
-- [ ] Confirm the public Twitch client ID, exact HTTPS callback, certificate and host ownership, security headers, cache rules, all logging layers and an operational rollback plan. Keep the final production build separate from synthetic acceptance builds.
+The shared Twitch registration and dedicated Umami website now exist. Phase 6A supplies the application notice, [hosting contract](hosting.md), [privacy review](privacy-review.md) and [rollback runbook](deployment.md). Operator confirmations and hosted checks remain open in [Phase 6 acceptance](phase-6-acceptance.md). Keep production output separate from synthetic builds.
 
 ## Phase 6 only, after authorization
 
