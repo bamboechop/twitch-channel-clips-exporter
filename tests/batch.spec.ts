@@ -227,8 +227,16 @@ test('replaces a stale landscape link when retrying an omitted portrait field', 
 async function mockFolder(page: Page, interruptRead = false) {
   await page.addInitScript((interrupt) => {
     const files = new Map<string, File>()
+    let moved = new Set<string>()
+    window.addEventListener('move-files', (event) => {
+      moved = new Set((event as CustomEvent<string[]>).detail)
+    })
     const folder = {
       name: 'Highlights',
+      async *values() {
+        for (const [name, file] of files)
+          if (!moved.has(name)) yield { kind: 'file', getFile: async () => file }
+      },
       async getFileHandle(name: string, options?: { create: boolean }) {
         if (!files.has(name)) {
           if (!options?.create) throw new DOMException('Missing', 'NotFoundError')
@@ -261,6 +269,70 @@ async function mockFolder(page: Page, interruptRead = false) {
     }
     Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder })
   }, interruptRead)
+}
+async function recheckWithout(page: Page, ...names: string[]) {
+  await page.evaluate(
+    (files) => window.dispatchEvent(new CustomEvent('move-files', { detail: files })),
+    names,
+  )
+  await button(page, 'Recheck folder').click()
+}
+async function verifiedFolder(page: Page) {
+  await mockFolder(page)
+  const run = await fixture(page, 3)
+  await button(page, 'Landscape').click()
+  await button(page, 'Review export').click()
+  await button(page, 'Choose folder').click()
+  await button(page, 'Download 3 files').click()
+  await expect(page.getByRole('heading', { name: 'Files verified' })).toBeVisible()
+  return run
+}
+for (const response of ['null URL', 'omitted clip']) {
+  test(
+    'restoring a verified copy clears only its own availability issue — ' + response,
+    async ({ page }) => {
+      const { requests } = await verifiedFolder(page)
+      await recheckWithout(page, 'Highlight.mp4')
+      await expect(page.locator('.status.Missing')).toHaveCount(1)
+      await page.route('https://api.twitch.tv/helix/clips/downloads?**', (r) => {
+        const clip_id = new URL(r.request().url()).searchParams.get('clip_id')
+        return r.fulfill({
+          json: {
+            data: response === 'null URL' ? [{ clip_id, landscape_download_url: null }] : [],
+          },
+        })
+      })
+      await button(page, 'Retry 1 missing file').click()
+      await button(page, 'Retry downloads').click()
+      const unavailable = response === 'null URL' ? 'Unavailable' : 'Could not check'
+      await expect(page.getByLabel('Landscape · ' + unavailable)).toHaveCount(1)
+      if (response === 'omitted clip') await expect(button(page, 'Retry 1 check')).toBeEnabled()
+      expect(await protectedTab(page)).toBe(true)
+
+      // Restore the affected file while a different receipt is genuinely missing.
+      await recheckWithout(page, 'Highlight (1).mp4')
+      await expect(button(page, 'Retry 1 missing file')).toBeEnabled()
+      await expect(page.locator('.status.Verified')).toHaveCount(2)
+      await expect(page.locator('.status.Missing')).toHaveCount(1)
+      await expect(page.getByRole('heading', { name: '1 file missing' })).toBeVisible()
+      await expect(button(page, 'Retry 1 check')).toHaveCount(0)
+      expect(await protectedTab(page)).toBe(true)
+      await button(page, 'Back to library').click()
+      await button(page, 'Keep progress').click()
+
+      await recheckWithout(page)
+      await expect(page.getByRole('heading', { name: 'Files verified' })).toBeVisible()
+      await expect(page.locator('.status.Verified')).toHaveCount(3)
+      await expect(
+        page.getByRole('button', { name: /^(Retry|Download|Finish verification)/ }),
+      ).toHaveCount(0)
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      expect(requests).toHaveLength(3)
+      expect(await protectedTab(page)).toBe(false)
+      await button(page, 'Back to library').click()
+      await expect(button(page, 'Review export')).toBeFocused()
+    },
+  )
 }
 test('shows cumulative saved and verified counts during a second folder batch', async ({
   page,

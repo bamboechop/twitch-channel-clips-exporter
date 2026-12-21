@@ -30,6 +30,11 @@ export interface Job {
 export function eligible(job: Job) {
   return job.availability === 'Ready' && job.transfer === 'Pending'
 }
+// A local match satisfies the job without changing Twitch's last response.
+// If the copy goes missing again, that response becomes relevant again.
+export function availabilityIssue(job: Job) {
+  return job.verification !== 'Verified' && job.availability !== 'Ready'
+}
 export function retryable(job: Job) {
   return (
     job.availability === 'Ready' &&
@@ -164,7 +169,7 @@ export class ExportReview {
     if (this.clips.some((c) => c.broadcaster_id !== this.session.account?.id))
       throw new ServiceError('Choose clips from your channel.')
     const pending = this.jobs.filter(
-      (j) => j.availability === 'Checking' || j.availability === 'Could not check',
+      (j) => availabilityIssue(j) && j.availability !== 'Unavailable',
     )
     const clips = [...new Set(pending.map((j) => j.clip))]
     if (!clips.length) return

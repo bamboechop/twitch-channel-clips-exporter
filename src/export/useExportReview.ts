@@ -4,11 +4,11 @@ import type { TwitchSession } from '../twitch/session'
 import type { Clip } from '../library/clips'
 import type { Format } from '../app/preferences'
 import { errorMessage } from '../app/useSession'
-import { ExportReview, eligible, retryable, type Job } from './review'
+import { ExportReview, availabilityIssue, eligible, retryable, type Job } from './review'
 
 function status(job: Job) {
   if (job.transfer === 'Downloading') return job.transfer
-  if (job.availability !== 'Ready') return job.availability
+  if (availabilityIssue(job)) return job.availability
   if (job.transfer === 'Failed') return 'Failed'
   if (job.verification !== 'Unchecked') return job.verification
   if (job.transfer !== 'Pending') return job.transfer
@@ -53,10 +53,11 @@ function present(engine: ExportReview) {
       : [],
   )
   const ready = jobs.filter(eligible)
-  const lost = jobs.filter((j) => j.scheduled && j.availability !== 'Ready').length
-  const unavailable = jobs.filter((j) => j.availability === 'Unavailable')
+  const issues = jobs.filter(availabilityIssue)
+  const lost = issues.filter((j) => j.scheduled).length
+  const unavailable = issues.filter((j) => j.availability === 'Unavailable')
   const unresolved = new Set(
-    jobs.filter((j) => j.availability === 'Could not check').map((j) => j.clip),
+    issues.filter((j) => j.availability === 'Could not check').map((j) => j.clip),
   ).size
   const checking = rows.filter((r) => r.statuses.includes('Checking')).length
   const receipts = jobs.filter((j) => j.receipt)

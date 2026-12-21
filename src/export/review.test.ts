@@ -688,6 +688,23 @@ it('retains the last good receipt when an interrupted retry loses availability a
   expect(fetch).toHaveBeenCalledTimes(3)
   expect(engine.jobs[1].verification).toBe('Verified')
 })
+it('rechecks only unresolved clips that still need a local copy', async () => {
+  const { engine, lookup, fetch } = setup(2)
+  await engine.check()
+  await engine.send()
+  await engine.verifyFolder([new File([], 'unrelated')])
+  lookup.mockResolvedValueOnce([])
+  await engine.retry()
+  const [restored, missing] = engine.jobs
+  await engine.verifyFolder([new File(['0000ftypdata'], restored.receipt!.filename)])
+  await engine.check()
+  expect(lookup).toHaveBeenLastCalledWith([missing.clip.id])
+  expect(restored.availability).toBe('Could not check')
+  expect(restored.verification).toBe('Verified')
+  await engine.retry()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch.mock.calls.at(-1)?.[0]).toContain(missing.clip.id)
+})
 it('recovers one exhausted transfer without disturbing a successful job', async () => {
   vi.useFakeTimers()
   const { engine, fetch } = setup(2)
