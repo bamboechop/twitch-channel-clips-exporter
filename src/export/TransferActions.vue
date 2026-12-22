@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, number, quantity, localizeError } from '../i18n'
 import { Pause, Play, Square, FolderLock } from '@lucide/vue'
 import { useApp } from '../app/context'
 const {
@@ -9,34 +10,19 @@ const {
 <template>
   <p class="guide-note" role="status">
     <template v-if="v.blocked"
-      >{{ v.issue }} Check access to the original folder, {{ folderName }}, to continue.</template
+      >{{ localizeError(v.issue) }} {{ t('transfer.check', { folder: folderName }) }}</template
     >
-    <template v-else-if="v.phase === 'blocked'"
-      >Continue to save the remaining files in {{ folderName }}.</template
-    >
-    <template v-else-if="v.phase === 'canceled'"
-      >Continue while this tab and session stay open. Completed files will be skipped.</template
-    >
-    <template v-else-if="v.phase === 'canceling'"
-      >Waiting for the current operation to stop. Completed files stay untouched.</template
-    >
-    <template v-else-if="v.phase === 'pausing'"
-      >Waiting for the current file to finish. No more files will start.</template
-    >
-    <template v-else-if="v.phase === 'paused'"
-      >Resume when you’re ready. Keep this tab open.</template
-    >
-    <template v-else-if="v.phase === 'offline'"
-      >We’ll continue once Twitch confirms your connection and your destination is available. Pause
-      to stay stopped.</template
-    >
+    <template v-else-if="v.phase === 'blocked'">{{
+      t('transfer.continue', { folder: folderName })
+    }}</template>
+    <template v-else-if="v.phase === 'canceled'">{{ t('transfer.canceled') }}</template>
+    <template v-else-if="v.phase === 'canceling'">{{ t('transfer.canceling') }}</template>
+    <template v-else-if="v.phase === 'pausing'">{{ t('transfer.pausing') }}</template>
+    <template v-else-if="v.phase === 'paused'">{{ t('transfer.paused') }}</template>
+    <template v-else-if="v.phase === 'offline'">{{ t('transfer.offline') }}</template>
     <template v-else
-      >{{
-        folderName
-          ? 'Saving to ' + folderName + '.'
-          : 'Progress ends at browser handoff. Check your browser for disk progress.'
-      }}
-      Keep this tab open.</template
+      >{{ folderName ? t('transfer.saving', { folder: folderName }) : t('transfer.handoff') }}
+      {{ t('transfer.open') }}</template
     >
   </p>
   <p
@@ -47,12 +33,18 @@ const {
     "
     class="guide-note"
   >
-    {{ v.verified }} verified · {{ v.failed }} failed · {{ v.unresolved }} unresolved ·
-    {{ v.mismatched }} verification issues
+    {{
+      t('transfer.counts', {
+        verified: number(v.verified),
+        failed: number(v.failed),
+        unresolved: number(v.unresolved),
+        issues: quantity('review.issues', v.mismatched),
+      })
+    }}
   </p>
   <div class="export-actions">
     <button v-if="v.blocked" class="primary" :disabled="busy" @click="restoreAccess">
-      <FolderLock />Check folder access
+      <FolderLock />{{ t('transfer.restore') }}
     </button>
     <button
       v-else-if="['canceled', 'blocked'].includes(v.phase)"
@@ -60,7 +52,7 @@ const {
       :disabled="busy"
       @click="continueRemaining"
     >
-      <Play />Download {{ v.remaining }} remaining {{ v.remaining === 1 ? 'file' : 'files' }}
+      <Play />{{ quantity('transfer.remaining', v.remaining) }}
     </button>
     <template v-else>
       <button
@@ -68,10 +60,12 @@ const {
         :disabled="['pausing', 'canceling'].includes(v.phase) || (v.phase === 'paused' && busy)"
         @click="$event.detail < 2 && (v.phase === 'paused' ? resume() : pause())"
       >
-        <template v-if="v.phase === 'paused'"><Play />Resume</template>
-        <template v-else><Pause />Pause</template>
+        <template v-if="v.phase === 'paused'"><Play />{{ t('transfer.resume') }}</template>
+        <template v-else><Pause />{{ t('transfer.pause') }}</template>
       </button>
-      <button :disabled="v.phase === 'canceling'" @click="ask('cancel')"><Square />Cancel</button>
+      <button :disabled="v.phase === 'canceling'" @click="ask('cancel')">
+        <Square />{{ t('common.cancel') }}
+      </button>
     </template>
   </div>
 </template>

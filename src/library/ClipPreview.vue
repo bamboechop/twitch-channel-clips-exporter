@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, quantity, number } from '../i18n'
 import { cycleFocus } from '../ui/dialogFocus'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
@@ -46,11 +47,15 @@ const tiles = computed(() => {
   return rows.slice(first.value, end).map((clip, offset) => ({ clip, index: first.value + offset }))
 })
 const facts = computed(() => [
-  { icon: UserRound, label: 'Clipped by', value: creatorName(clip.value) },
-  { icon: Gamepad2, label: 'Game', value: gameName(clip.value) },
-  { icon: CalendarDays, label: 'Created', value: clipDate(clip.value) },
-  { icon: Eye, label: 'Views', value: (clip.value.view_count || 0).toLocaleString() + ' views' },
-  { icon: Layers, label: 'Formats', value: 'Checked at review' },
+  { icon: UserRound, label: t('preview.clipped'), value: creatorName(clip.value) },
+  { icon: Gamepad2, label: t('common.game'), value: gameName(clip.value) },
+  { icon: CalendarDays, label: t('common.created'), value: clipDate(clip.value) },
+  {
+    icon: Eye,
+    label: t('common.views'),
+    value: quantity('preview.views', clip.value.view_count || 0),
+  },
+  { icon: Layers, label: t('preview.formats'), value: t('preview.review') },
 ])
 
 function syncScroll() {
@@ -163,7 +168,7 @@ function chooseTile(event: MouseEvent, i: number) {
     @keydown.tab="cycleFocus"
     ref="dialog"
     class="preview-dialog"
-    aria-label="Clip preview"
+    :aria-label="t('preview.title')"
     @keydown="onKey"
     @close="emit('close')"
     @click.self="dialog?.close()"
@@ -173,7 +178,7 @@ function chooseTile(event: MouseEvent, i: number) {
         <button
           class="plain preview-close"
           autofocus
-          aria-label="Close preview"
+          :aria-label="t('preview.close')"
           @click="dialog?.close()"
         >
           <X />
@@ -183,7 +188,7 @@ function chooseTile(event: MouseEvent, i: number) {
             v-if="play"
             :key="clip.id"
             :src="source"
-            :title="'Twitch clip: ' + clipTitle(clip)"
+            :title="t('preview.player', { title: clipTitle(clip) })"
             allow="fullscreen"
             allowfullscreen
             referrerpolicy="origin"
@@ -192,18 +197,14 @@ function chooseTile(event: MouseEvent, i: number) {
           <template v-else>
             <ClipThumbnail :clip="clip" eager />
             <p>
-              {{
-                playerWidth && playerWidth < 400
-                  ? 'Twitch playback needs a wider screen.'
-                  : 'Twitch playback is unavailable here.'
-              }}
+              {{ playerWidth && playerWidth < 400 ? t('preview.wider') : t('preview.unavailable') }}
             </p>
             <a
               class="preview-twitch"
               :href="clipLink(clip)"
               target="_blank"
               rel="noopener noreferrer"
-              >Open on Twitch</a
+              >{{ t('preview.open') }}</a
             >
           </template>
         </div>
@@ -223,21 +224,23 @@ function chooseTile(event: MouseEvent, i: number) {
             :href="clipLink(clip)"
             target="_blank"
             rel="noopener noreferrer"
-            >Open on Twitch</a
+            >{{ t('preview.open') }}</a
           >
         </div>
         <button
           class="preview-pick"
           :aria-pressed="selected"
-          :title="selected ? 'Deselect clip' : 'Select clip'"
+          :title="selected ? t('preview.deselect') : t('preview.select')"
           @click="toggle(clip.id)"
         >
-          <Check v-if="selected" /><Plus v-else />{{ selected ? 'Selected' : 'Select clip' }}
+          <Check v-if="selected" /><Plus v-else />{{
+            selected ? t('preview.selected') : t('preview.select')
+          }}
         </button>
         <div class="preview-pager">
           <button
             class="plain"
-            aria-label="Previous clip"
+            :aria-label="t('preview.previous')"
             :disabled="!index"
             @click="choose(index - 1)"
           >
@@ -247,7 +250,7 @@ function chooseTile(event: MouseEvent, i: number) {
             ref="strip"
             class="preview-strip"
             :class="{ dragging }"
-            aria-label="Clips in this view"
+            :aria-label="t('preview.list')"
             role="group"
             tabindex="0"
             @scroll.passive="syncScroll"
@@ -269,15 +272,12 @@ function chooseTile(event: MouseEvent, i: number) {
                 :tabindex="tile.index === index ? 0 : -1"
                 :aria-current="tile.index === index"
                 :aria-label="
-                  tile.index +
-                  1 +
-                  ' of ' +
-                  rows.length +
+                  t('common.of', { current: number(tile.index + 1), total: number(rows.length) }) +
                   ' · ' +
                   clipTitle(tile.clip) +
                   ' · ' +
                   clipDuration(tile.clip) +
-                  (hasSelection(tile.clip.id) ? ' · Selected' : '')
+                  (hasSelection(tile.clip.id) ? ' · ' + t('preview.selected') : '')
                 "
                 :title="clipTitle(tile.clip)"
                 @click="chooseTile($event, tile.index)"
@@ -291,7 +291,7 @@ function chooseTile(event: MouseEvent, i: number) {
           </div>
           <button
             class="plain"
-            aria-label="Next clip"
+            :aria-label="t('preview.next')"
             :disabled="index === rows.length - 1"
             @click="choose(index + 1)"
           >

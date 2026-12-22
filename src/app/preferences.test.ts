@@ -20,7 +20,7 @@ it('retains the original Phase 1 newest and oldest settings', () => {
   expect(sortOrder(preferences().sort)).toEqual({ id: 'date', desc: false })
   expect(sortOrder('newest')).toEqual({ id: 'date', desc: true })
 })
-it.each(['{', 'null', '{"pageSize":13,"sort":false,"format":"zip"}'])(
+it.each(['{', 'null', '{"pageSize":13,"sort":false,"format":"zip","language":"fr"}'])(
   'recovers from invalid preferences',
   (value) => {
     vi.stubGlobal('localStorage', { getItem: () => value })

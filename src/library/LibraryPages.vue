@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, number } from '../i18n'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { useApp } from '../app/context'
 import type { Preferences } from '../app/preferences'
@@ -23,16 +24,16 @@ function changeSize(event: Event) {
   <nav class="library-pages" :aria-label="label">
     <span>{{ range }}</span>
     <label>
-      <select aria-label="Clips per page" :value="prefs.pageSize" @change="changeSize">
+      <select :aria-label="t('library.pageSize')" :value="prefs.pageSize" @change="changeSize">
         <option v-for="count in [25, 50, 100]" :key="count" :value="count">
           {{ count }}
         </option></select
-      ><span>per page</span>
+      ><span>{{ t('library.perPage') }}</span>
     </label>
     <div>
       <button
         class="plain"
-        aria-label="Previous page"
+        :aria-label="t('library.previous')"
         :disabled="page === 1"
         @click="changePage($event, page - 1)"
       >
@@ -40,16 +41,18 @@ function changeSize(event: Event) {
       </button>
       <label class="page-jump">
         <select
-          aria-label="Jump to page"
+          :aria-label="t('library.jump')"
           :value="page"
           @change="changePage($event, Number(($event.target as HTMLSelectElement).value))"
         >
-          <option v-for="p in pages" :key="p" :value="p">{{ p }} of {{ pages }}</option>
+          <option v-for="p in pages" :key="p" :value="p">
+            {{ t('common.of', { current: number(p), total: number(pages) }) }}
+          </option>
         </select>
       </label>
       <button
         class="plain"
-        aria-label="Next page"
+        :aria-label="t('library.next')"
         :disabled="page === pages"
         @click="changePage($event, page + 1)"
       >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, localizeError } from './i18n'
 import { watch } from 'vue'
 import SessionActivity from './app/SessionActivity.vue'
 import { provideApp } from './app/context'
@@ -32,29 +33,30 @@ watch(
   <div class="app" :class="{ 'signed-out': screen === 'welcome' }">
     <HeaderBar /><ExportConfirmation v-if="confirmation" />
     <p v-if="expiring" role="alert">
-      Your session ends within five minutes. Active exports will stop and this tab’s progress will
-      be cleared.
+      {{ t('common.expiring') }}
     </p>
     <p
       v-if="connection && review.view.value?.phase !== 'offline'"
       role="status"
       class="connection-note"
     >
-      {{ connection }}
+      {{ localizeError(connection) }}
     </p>
     <LandingPage v-if="screen === 'welcome'" @connect="connect" /><IllustratedState
       v-else-if="screen === 'connecting'"
       kind="Loading"
-      title="Signing in with Twitch"
-      body="Connecting your channel to this tab…"
-      ><button class="plain" @click="cancelSignIn">Cancel</button></IllustratedState
+      :title="t('common.signingIn')"
+      :body="t('common.connecting')"
+      ><button class="plain" @click="cancelSignIn">
+        {{ t('common.cancel') }}
+      </button></IllustratedState
     ><IllustratedState
       v-else-if="screen === 'auth-error'"
       kind="Error"
-      title="Sign in to continue"
-      :body="error"
-      ><button class="primary" @click="connect">Sign in with Twitch</button>
-      <button class="plain" @click="reset">Back to start</button></IllustratedState
+      :title="t('common.continueSignIn')"
+      :body="localizeError(error)"
+      ><button class="primary" @click="connect">{{ t('common.signIn') }}</button>
+      <button class="plain" @click="reset">{{ t('common.back') }}</button></IllustratedState
     ><template v-else>
       <LibraryView v-show="screen === 'library'" />
       <ReviewView v-if="screen === 'review'" />

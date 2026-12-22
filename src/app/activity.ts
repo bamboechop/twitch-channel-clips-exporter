@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { computed, onScopeDispose, readonly, ref, watch } from 'vue'
 import type { useSession } from './useSession'
 import type { useExportReview } from '../export/useExportReview'
@@ -5,46 +6,26 @@ import type { useExportReview } from '../export/useExportReview'
 // Only catalog entries can enter the history. Never interpolate API or filesystem data.
 // The optional third field replaces time-sensitive instructions in session history.
 const exportMessages = {
-  sent: ['info', 'Sent to browser. Check your downloads list.', 'Sent to browser.'],
-  verified: ['success', 'All downloaded files verified locally.'],
-  saved: ['success', 'Files saved and verified locally.'],
-  pending: [
-    'info',
-    'Files saved. Finish verification in this tab.',
-    'Files were saved with verification pending.',
-  ],
-  mismatch: [
-    'warning',
-    'Some files are missing or don’t match.',
-    'Some files were missing or didn’t match.',
-  ],
-  unreadable: [
-    'error',
-    'Some files could not be read. Check access.',
-    'Some files could not be read.',
-  ],
-  failed: ['error', 'Some transfers failed. Review the file list.', 'Some transfers failed.'],
-  incomplete: ['warning', 'Batch finished with outstanding checks or files.'],
-  canceled: ['warning', 'Canceled. You can continue in this tab.', 'Export was canceled.'],
-  continued: ['info', 'Continuing with remaining files.', 'Export resumed with remaining files.'],
-  retried: ['info', 'Retry sent to browser. Check your downloads list.', 'Retry sent to browser.'],
-  retriedSaved: ['success', 'Retried files saved and verified.'],
-  blocked: [
-    'error',
-    'Check folder access and free space.',
-    'Folder access or storage was unavailable.',
-  ],
-  restored: ['success', 'Folder access restored.'],
+  sent: ['info', 'activity.sent', 'activity.sentHistory'],
+  verified: ['success', 'activity.verified'],
+  saved: ['success', 'activity.saved'],
+  pending: ['info', 'activity.pending', 'activity.pendingHistory'],
+  mismatch: ['warning', 'activity.mismatch', 'activity.mismatchHistory'],
+  unreadable: ['error', 'activity.unreadable', 'activity.unreadableHistory'],
+  failed: ['error', 'activity.failed', 'activity.failedHistory'],
+  incomplete: ['warning', 'activity.incomplete'],
+  canceled: ['warning', 'activity.canceled', 'activity.canceledHistory'],
+  continued: ['info', 'activity.continued', 'activity.continuedHistory'],
+  retried: ['info', 'activity.retried', 'activity.retriedHistory'],
+  retriedSaved: ['success', 'activity.retriedSaved'],
+  blocked: ['error', 'activity.blocked', 'activity.blockedHistory'],
+  restored: ['success', 'activity.restored'],
 } as const
 const catalog = {
   ...exportMessages,
-  offline: [
-    'warning',
-    'Connection interrupted. Keep this tab open.',
-    'Connection was interrupted.',
-  ],
-  online: ['success', 'Connection restored.'],
-  expiring: ['warning', 'Session ends within five minutes.'],
+  offline: ['warning', 'activity.offline', 'activity.offlineHistory'],
+  online: ['success', 'activity.online'],
+  expiring: ['warning', 'activity.expiring'],
 } as const
 type Event = keyof typeof catalog
 export function useActivity() {
@@ -78,11 +59,14 @@ export function useActivity() {
   }
   onScopeDispose(clear)
   return {
-    latest: computed(() => catalog[events.value[0]]),
+    latest: computed(() => {
+      const entry = catalog[events.value[0]]
+      return entry && ([entry[0], t(entry[1])] as const)
+    }),
     messages: computed(() =>
       events.value.map((key) => {
         const [tone, text, history] = catalog[key]
-        return [tone, history ?? text] as const
+        return [tone, t(history ?? text)] as const
       }),
     ),
     alreadyAnnounced: computed(() =>

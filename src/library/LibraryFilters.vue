@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, number, region } from '../i18n'
 import { reactive, computed } from 'vue'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { facets, durations, visibleOptions, facetKeys, type Facet } from './filters'
@@ -9,35 +10,37 @@ const expanded = reactive(new Set<Facet>())
 const groups = computed(() =>
   facetKeys.map((key) => ({
     key,
-    title: facets[key],
+    title: t(facets[key]),
     ...visibleOptions(counts.value[key], f.value[key], expanded.has(key)),
   })),
 )
-const monthNames = Array.from({ length: 12 }, (_, i) =>
-  new Date(2026, i, 1).toLocaleString('en', { month: 'long' }),
+const monthNames = computed(() =>
+  Array.from({ length: 12 }, (_, i) =>
+    new Date(2026, i, 1).toLocaleString(region.value, { month: 'long' }),
+  ),
 )
 </script>
 <template>
   <div class="filter-fields">
     <div class="facet">
       <label
-        >Date range
+        >{{ t('library.range') }}
         <select
           :value="f.date.split('-')[0]"
           @change="setFilters({ date: ($event.target as HTMLSelectElement).value })"
         >
-          <option value="">All time</option>
+          <option value="">{{ t('library.allTime') }}</option>
           <option v-for="y in years" :key="y">{{ y }}</option>
-          <option value="custom">Custom dates</option>
+          <option value="custom">{{ t('library.custom') }}</option>
         </select>
       </label>
       <label v-if="f.date && f.date !== 'custom'"
-        >Month
+        >{{ t('library.month') }}
         <select
           :value="f.date"
           @change="setFilters({ date: ($event.target as HTMLSelectElement).value })"
         >
-          <option :value="f.date.slice(0, 4)">All months</option>
+          <option :value="f.date.slice(0, 4)">{{ t('library.months') }}</option>
           <option
             v-for="(month, i) in monthNames"
             :key="month"
@@ -49,7 +52,8 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
       </label>
       <template v-if="f.date === 'custom'">
         <label
-          >From<input
+          >{{ t('library.from')
+          }}<input
             type="date"
             :aria-invalid="badDates"
             :aria-describedby="badDates ? 'date-error' : undefined"
@@ -58,7 +62,8 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
             :max="f.to"
         /></label>
         <label
-          >Through<input
+          >{{ t('library.through')
+          }}<input
             type="date"
             :aria-invalid="badDates"
             :aria-describedby="badDates ? 'date-error' : undefined"
@@ -66,9 +71,7 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
             @input="setFilters({ to: ($event.target as HTMLInputElement).value })"
             :min="f.from"
         /></label>
-        <small id="date-error" v-if="badDates" role="alert"
-          >Choose an end date on or after the start date.</small
-        >
+        <small id="date-error" v-if="badDates" role="alert">{{ t('library.datesError') }}</small>
       </template>
     </div>
     <fieldset v-for="{ key, title, items, hidden } in groups" :key="key" class="facet">
@@ -81,7 +84,7 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
           :value="item.id"
           :disabled="!item.count && !f[key].includes(item.id)"
         />
-        {{ item.label }} <small>{{ item.count }}</small>
+        {{ item.label }} <small>{{ number(item.count) }}</small>
       </label>
       <button
         v-if="hidden || expanded.has(key)"
@@ -89,16 +92,17 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
         :aria-expanded="expanded.has(key)"
         @click="expanded.has(key) ? expanded.delete(key) : expanded.add(key)"
       >
-        {{ expanded.has(key) ? 'Show less' : 'Show more (' + hidden + ')' }}
+        {{ expanded.has(key) ? t('library.less') : t('library.more', { n: number(hidden) }) }}
         <component :is="expanded.has(key) ? ChevronUp : ChevronDown" />
       </button>
     </fieldset>
     <div class="facet">
       <label
-        >Minimum views<input
+        >{{ t('library.views')
+        }}<input
           type="number"
           min="0"
-          placeholder="Any"
+          :placeholder="t('library.any')"
           :value="f.minimum"
           @input="
             setFilters({
@@ -107,11 +111,12 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
           "
       /></label>
       <label
-        >Duration<select
+        >{{ t('library.duration')
+        }}<select
           :value="f.duration"
           @change="setFilters({ duration: Number(($event.target as HTMLSelectElement).value) })"
         >
-          <option v-for="(text, i) in durations" :value="i" :key="text">{{ text }}</option>
+          <option v-for="(text, i) in durations" :value="i" :key="text">{{ t(text) }}</option>
         </select></label
       >
       <label class="facet-option"
@@ -119,7 +124,7 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
           type="checkbox"
           :checked="f.featured"
           @change="setFilters({ featured: ($event.target as HTMLInputElement).checked })"
-        />Featured only</label
+        />{{ t('library.featured') }}</label
       >
     </div>
   </div>

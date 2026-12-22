@@ -60,7 +60,7 @@ Use Firefox and Chromium, including installed Chrome and Edge for native saves. 
 - Compare inventory with matching dashboard dates including viewer-created clips, multiple pages and dense windows. Interrupt and retry partial scans. Check games, filters, sorting, selection and review availability.
 - Record only the actual thumbnail and media hostnames including redirects for both formats. Check HTTPS, CSP and CORS. Test on-demand playback, native controls, fullscreen, closing and switching clips, and the narrow-screen external link. Inspect third-party storage before opening, on opening and during playback.
 - Check browser handoff against completed downloads and playable files. Restore browser settings. Exercise real folder permission prompts, collisions, automatic readback and manual verification. Check pause, cancellation, continuation, interruption, restored permissions, missing or mismatched copies and selective retry.
-- Verify zero analytics during callbacks, cleanup and authenticated actions including sign-out. Repeat with analytics blocked. Inspect storage without recording values. Expect only one-use PKCE data during redirect and the three preferences after disposal. Distinguish Twitch and browser-managed history, permissions and caches.
+- Verify zero analytics during callbacks, cleanup and authenticated actions including sign-out. Repeat with analytics blocked. Inspect storage without recording values. Expect only one-use PKCE data during redirect and preferences after disposal (page size, sorting, format and an optional language override). Distinguish Twitch and browser-managed history, permissions and caches.
 
 ## Stage D — second-broadcaster pilot · pending
 

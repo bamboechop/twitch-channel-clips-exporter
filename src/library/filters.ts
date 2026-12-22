@@ -1,9 +1,15 @@
+import { computed } from 'vue'
+import { region, t } from '../i18n'
 import { creatorName, gameName, type LibraryClip } from './clips'
 
-export const facets = { game: 'Game', creator: 'Creator', language: 'Language' }
+export const facets = {
+  game: 'common.game',
+  creator: 'common.creator',
+  language: 'common.language',
+}
 export type Facet = keyof typeof facets
 export const facetKeys = Object.keys(facets) as Facet[]
-export const durations = ['Any length', 'Under 15s', '15–30s', 'Over 30s']
+export const durations = ['library.anyLength', 'library.short', 'library.medium', 'library.long']
 export function filterDefaults() {
   return {
     query: '',
@@ -24,11 +30,11 @@ export type FacetOption = { id: string; label: string; count: number }
 export const unknownGameId = ''
 export const gameFacetId = (clip: LibraryClip) =>
   clip.game === null ? unknownGameId : clip.game_id
-const languages = new Intl.DisplayNames('en', { type: 'language' })
+const languages = computed(() => new Intl.DisplayNames(region.value, { type: 'language' }))
 function languageName(code: string) {
-  if (!code) return 'Unknown language'
+  if (!code) return t('common.noLanguage')
   try {
-    return languages.of(code) ?? code
+    return languages.value.of(code) ?? code
   } catch {
     return code
   }
@@ -127,7 +133,7 @@ export function filterClips(
       facetKeys.map((key) => [
         key,
         [...counts[key].values()].sort(
-          (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+          (a, b) => b.count - a.count || a.label.localeCompare(b.label, region.value),
         ),
       ]),
     ) as Record<Facet, FacetOption[]>,

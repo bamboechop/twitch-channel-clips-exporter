@@ -7,6 +7,11 @@ html:has(.library-page):not(:has(.export-view)) {
 .browse-tools .order-choice {
   width: 160px;
 }
+@media (min-width: 641px) {
+  .browse-tools .order-choice:lang(de) {
+    width: 196px;
+  }
+}
 .browse-tools .order-choice select {
   padding: 0 29px 0 37px;
 }

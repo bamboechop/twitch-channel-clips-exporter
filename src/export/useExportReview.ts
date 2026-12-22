@@ -104,7 +104,7 @@ function present(engine: ExportReview, outcome?: 'verification' | 'batch') {
     done: engine.done,
     total: engine.batch.length,
     additionalBatch: engine.additionalBatch,
-    overallTransfers: `${receipts.length} of ${scheduled} ${scheduled === 1 ? 'file' : 'files'} ${engine.direct ? 'saved' : 'sent to browser'}`,
+    scheduled,
     unavailableScheduled: unavailable.filter((j) => j.scheduled).length,
     pendingVerification: engine.pendingVerification.length,
     checkedFiles: engine.checkedFiles,

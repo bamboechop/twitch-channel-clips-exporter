@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, clipsCount } from '../i18n'
 import { cycleFocus } from '../ui/dialogFocus'
 import { Search, SlidersHorizontal, ChevronDown, ArrowDown, ArrowUp, X } from '@lucide/vue'
 import { onUnmounted, ref } from 'vue'
@@ -6,6 +7,14 @@ import { sortLabels, type SortKey } from '../app/preferences'
 import { useApp } from '../app/context'
 import LibraryFilters from './LibraryFilters.vue'
 
+const sortGroups: Record<SortKey, string> = {
+  date: 'sort.date',
+  views: 'common.views',
+  seconds: 'library.duration',
+  title: 'sort.title',
+  creator: 'common.creator',
+  game: 'common.game',
+}
 const { filters, order, activeCount, sorted, sort, setFilters, clearFilters } = useApp().library
 const open = defineModel<boolean>('open', { required: true })
 const drawer = ref<HTMLDialogElement>()
@@ -44,7 +53,8 @@ function clearSearch() {
         :aria-haspopup="compact ? 'dialog' : undefined"
         @click="toggleFilters"
       >
-        <SlidersHorizontal />Filters <span v-if="activeCount">{{ activeCount }}</span>
+        <SlidersHorizontal />{{ t('library.filters') }}
+        <span v-if="activeCount">{{ activeCount }}</span>
       </button>
       <div class="find">
         <Search />
@@ -52,15 +62,15 @@ function clearSearch() {
           ref="search"
           :value="filters.query"
           type="search"
-          :placeholder="compact || open ? 'Search clips' : 'Search clips, games or creators'"
-          aria-label="Search clips"
+          :placeholder="compact || open ? t('library.search') : t('library.searchAll')"
+          :aria-label="t('library.search')"
           @input="setFilters({ query: ($event.target as HTMLInputElement).value })"
           @keydown.esc.stop="clearSearch"
         />
         <button
           v-if="filters.query"
           class="plain clear-search"
-          aria-label="Clear search"
+          :aria-label="t('library.clearSearch')"
           @click="clearSearch"
         >
           <X />
@@ -68,14 +78,14 @@ function clearSearch() {
       </div>
       <label class="select order-choice">
         <component :is="order.desc ? ArrowDown : ArrowUp" />
-        <select aria-label="Sort" :value="order.id + ':' + Number(order.desc)" @change="sortChoice">
-          <optgroup
-            v-for="(labels, key) in sortLabels"
-            :key="key"
-            :label="key === 'seconds' ? 'Duration' : key[0].toUpperCase() + key.slice(1)"
-          >
+        <select
+          :aria-label="t('library.sort')"
+          :value="order.id + ':' + Number(order.desc)"
+          @change="sortChoice"
+        >
+          <optgroup v-for="(labels, key) in sortLabels" :key="key" :label="t(sortGroups[key])">
             <option v-for="(label, i) in labels" :key="i" :value="key + ':' + i">
-              {{ label }}
+              {{ t(label) }}
             </option>
           </optgroup>
         </select>
@@ -88,19 +98,21 @@ function clearSearch() {
       id="filter-drawer"
       ref="drawer"
       class="filter-drawer"
-      aria-label="Filter clips"
+      :aria-label="t('library.filter')"
       @click.self="drawer?.close()"
     >
       <div>
         <header>
-          <h2>Filter clips</h2>
-          <button class="plain" aria-label="Close filters" @click="drawer?.close()"><X /></button>
+          <h2>{{ t('library.filter') }}</h2>
+          <button class="plain" :aria-label="t('library.closeFilters')" @click="drawer?.close()">
+            <X />
+          </button>
         </header>
         <LibraryFilters v-if="drawer" />
         <footer>
-          <button class="plain" @click="clearFilters(true)">Clear filters</button>
+          <button class="plain" @click="clearFilters(true)">{{ t('library.clearFilters') }}</button>
           <button class="primary" @click="drawer?.close()">
-            Show {{ sorted.length }} {{ sorted.length === 1 ? 'clip' : 'clips' }}
+            {{ t('library.show', { clips: clipsCount(sorted.length) }) }}
           </button>
         </footer>
       </div>

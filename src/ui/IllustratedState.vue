@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 defineProps<{
   kind: 'Loading' | 'Error' | 'Empty'
   title: string
@@ -67,7 +68,7 @@ defineProps<{
           />
         </g>
       </svg>
-      <h1 v-if="!embedded">{{ library ? 'Clip library' : 'Channel Clips Exporter' }}</h1>
+      <h1 v-if="!embedded">{{ library ? t('common.library') : 'Channel Clips Exporter' }}</h1>
       <div class="state-message" :role="kind === 'Error' ? 'alert' : 'status'">
         <h2>{{ title }}</h2>
         <p>{{ body }}</p>

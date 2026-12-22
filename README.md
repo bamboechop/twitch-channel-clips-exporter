@@ -6,7 +6,7 @@ Download clips from your own Twitch channel as individual MP4s, including clips 
 
 ## Choose your clips
 
-Sign in with Twitch, then search by title, game or creator. Filter by date, views, language and more. Preview a clip before selecting it, select a single page or select every matching clip across pages.
+Choose **EN** or **DE** in the header to use the app in English or German. Sign in with Twitch, then search by title, game or creator. Filter by date, views, clip language and more. Preview a clip before selecting it, select a single page or select every matching clip across pages.
 
 ![Clip library with ten example clips selected across three games and both export formats enabled](docs/screenshots/library.png)
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, ref } from 'vue'
 import type { Clip } from '../library/clips'
 import Scene from '../library/ClipThumbnail.vue'
@@ -26,7 +27,7 @@ const cards = computed(() => {
   <component
     :is="cards.length > 1 ? 'button' : 'div'"
     class="pile"
-    :aria-label="cards.length > 1 ? 'Keep clip thumbnails spread out' : undefined"
+    :aria-label="cards.length > 1 ? t('review.spread') : undefined"
     :aria-pressed="cards.length > 1 ? pinned : undefined"
     @click="pinned = !pinned"
     @keydown.esc="pinned = false"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, number } from '../i18n'
 import { computed, ref } from 'vue'
 import { ChevronDown, ListFilter, Search, Check, Monitor, Smartphone } from '@lucide/vue'
 import { useApp } from '../app/context'
@@ -26,43 +27,43 @@ function clear() {
   search.value = ''
   filter.value = 'all'
 }
-const names = { landscape: 'Landscape', portrait: 'Portrait' }
+const names = computed(() => ({ landscape: t('common.landscape'), portrait: t('common.portrait') }))
+const statusText = (status: string) => t('status.' + status)
 </script>
 <template>
   <section class="queue-table guide-details">
     <div class="queue-tools browse-tools">
       <div class="details-heading">
-        <h2>Clip list</h2>
-        <span :aria-live="busy ? 'off' : 'polite'"
-          >{{ rows.length }} of {{ view.clips.length }}</span
-        >
+        <h2>{{ t('review.list') }}</h2>
+        <span :aria-live="busy ? 'off' : 'polite'">{{
+          t('common.of', { current: number(rows.length), total: number(view.clips.length) })
+        }}</span>
       </div>
       <label class="find"
         ><Search /><input
           ref="searchInput"
           v-model="search"
           type="search"
-          placeholder="Find a clip in this export"
-          aria-label="Find a clip"
+          :placeholder="t('review.find')"
+          :aria-label="t('review.findLabel')"
       /></label>
       <label class="select"
         ><ListFilter /><select
-          aria-label="Filter by status"
+          :aria-label="t('review.filter')"
           v-model="filter"
           :disabled="view.phase === 'checking'"
         >
-          <option value="all">All statuses</option>
-          <option v-for="s in states" :key="s">{{ s }}</option>
-          <option v-if="filter !== 'all' && ![...states].some((s) => s === filter)">
-            {{ filter }}
+          <option value="all">{{ t('review.statuses') }}</option>
+          <option v-for="s in states" :key="s" :value="s">{{ statusText(s) }}</option>
+          <option :value="filter" v-if="filter !== 'all' && ![...states].some((s) => s === filter)">
+            {{ statusText(filter) }}
           </option></select
         ><ChevronDown
       /></label>
     </div>
     <div v-if="rows.length" class="clip-list" :class="{ single: view.formats.length === 1 }">
       <div class="result labels">
-        <span>Clip</span
-        ><span v-for="format in view.formats" :key="format"
+        <span>{{ t('common.clip') }}</span><span v-for="format in view.formats" :key="format"
           ><component :is="format === 'portrait' ? Smartphone : Monitor" />{{ names[format] }}</span
         >
       </div>
@@ -77,23 +78,30 @@ const names = { landscape: 'Landscape', portrait: 'Portrait' }
           v-for="(status, i) in statuses"
           :key="i"
           role="group"
-          :aria-label="names[view.formats[i]] + ' · ' + status"
+          :aria-label="names[view.formats[i]] + ' · ' + statusText(status)"
           :data-format="names[view.formats[i]]"
           class="status"
           :class="status"
         >
           <i v-if="status === 'Checking'" class="ghost" aria-hidden="true" />
           <template v-else
-            ><Check v-if="['Ready', 'Verified', 'Saved'].includes(status)" />{{ status }}</template
+            ><Check v-if="['Ready', 'Verified', 'Saved'].includes(status)" />{{
+              statusText(status)
+            }}</template
           >
           <button
             v-if="view.phase === 'results' && retryIndices.has(indices[i])"
             class="plain row-retry"
             :disabled="busy"
-            :aria-label="'Retry ' + view.formats[i] + ' · ' + clipTitle(clip)"
+            :aria-label="
+              t('review.retryFormat', {
+                format: t('review.' + view.formats[i]),
+                title: clipTitle(clip),
+              })
+            "
             @click="ask('retry', indices[i])"
           >
-            Retry
+            {{ t('common.retry') }}
           </button>
         </span>
       </div>
@@ -102,9 +110,9 @@ const names = { landscape: 'Landscape', portrait: 'Portrait' }
       <IllustratedState
         embedded
         kind="Empty"
-        title="No matching clips"
-        body="Try another title or status. Your export is unchanged."
-        ><button @click="clear">Clear search and filters</button></IllustratedState
+        :title="t('review.noMatch')"
+        :body="t('review.tryAgain')"
+        ><button @click="clear">{{ t('review.clear') }}</button></IllustratedState
       >
     </div>
   </section>

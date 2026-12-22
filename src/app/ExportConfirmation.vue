@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, number, transfers } from '../i18n'
 import { computed } from 'vue'
 import { Square, LogOut, TriangleAlert, RotateCcw } from '@lucide/vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
@@ -17,46 +18,41 @@ const choice = computed(() => {
     state.phase === 'verify'
   if (action === 'cancel')
     return {
-      title: 'Cancel this export?',
+      title: t('confirm.cancel'),
       icon: Square,
       description: state.remaining
-        ? 'You can download the remaining files later while this tab and session stay open. Completed files stay untouched.' +
-          (folderName.value ? '' : ' Your browser controls downloads already sent.')
-        : 'All remaining transfers have finished. Close this dialog to review the results.',
+        ? t('confirm.later') + (folderName.value ? '' : ' ' + t('confirm.browser'))
+        : t('confirm.finished'),
       stay: !state.remaining
-        ? 'Review results'
+        ? t('confirm.results')
         : ['paused', 'pausing'].includes(state.phase)
-          ? 'Stay paused'
-          : 'Keep downloading',
-      action: 'Cancel export',
+          ? t('confirm.paused')
+          : t('confirm.keep'),
+      action: t('confirm.stop'),
       disabled: !state.remaining,
     }
   if (action === 'signout')
     return {
-      title: active ? 'Stop and sign out?' : 'Sign out of this session?',
+      title: active ? t('confirm.stopSignOut') : t('confirm.signOut'),
       icon: LogOut,
-      description:
-        (active ? 'This will stop the export. ' : '') +
-        'Signing out ends your session and clears your selection, progress and receipts. Saved files stay on your device. Browser downloads may continue.',
-      stay: 'Stay signed in',
-      action: active ? 'Stop and sign out' : 'Sign out',
+      description: (active ? t('confirm.stopExport') + ' ' : '') + t('confirm.end'),
+      stay: t('confirm.stay'),
+      action: active ? t('confirm.signOutNow') : t('common.signOut'),
     }
   if (action === 'retry')
     return {
-      title: 'Retry these downloads?',
+      title: t('confirm.retry'),
       icon: RotateCcw,
-      description:
-        'Make sure you checked the correct folder and downloads have finished. Retrying creates new copies. Verified files stay untouched.',
-      stay: 'Go back',
-      action: 'Retry downloads',
+      description: t('confirm.duplicates'),
+      stay: t('confirm.back'),
+      action: t('confirm.retryNow'),
     }
   return {
-    title: 'Return to your library?',
+    title: t('confirm.leave'),
     icon: TriangleAlert,
-    description:
-      'You’ll keep your clip selection. This will stop the export and discard its progress, unfinished files list and receipts. Saved files stay on your device.',
-    stay: 'Keep progress',
-    action: 'Return to library',
+    description: t('confirm.discard'),
+    stay: t('confirm.progress'),
+    action: t('confirm.return'),
   }
 })
 </script>
@@ -64,16 +60,28 @@ const choice = computed(() => {
   <ConfirmDialog v-bind="choice" @dismiss="dismiss" @confirm="confirm">
     <template #icon><component :is="choice.icon" /></template>
     <div v-if="v.interrupted" class="stop-counts">
-      <strong v-if="v.additionalBatch">This batch</strong>
+      <strong v-if="v.additionalBatch">{{ t('review.thisBatch') }}</strong>
       <progress
         :max="v.total"
         :value="v.additionalBatch ? v.done : v.saved + v.sent"
-        :aria-label="v.additionalBatch ? 'Current batch' : 'Overall transfers'"
+        :aria-label="v.additionalBatch ? t('review.batch') : t('confirm.total')"
       />
-      <span v-if="v.additionalBatch">{{ v.done }} of {{ v.total }} processed</span>
-      <span v-else>{{ v.saved + v.sent }} {{ folderName ? 'saved' : 'sent to browser' }}</span>
-      <span>{{ v.remaining }} remaining</span>
-      <p v-if="v.additionalBatch">Overall · {{ v.overallTransfers }} · {{ v.verified }} verified</p>
+      <span v-if="v.additionalBatch">{{
+        t('review.processed', { done: number(v.done), total: number(v.total) })
+      }}</span>
+      <span v-else
+        >{{ number(v.saved + v.sent) }}
+        {{ folderName ? t('common.saved') : t('common.sent') }}</span
+      >
+      <span>{{ t('confirm.remaining', { n: number(v.remaining) }) }}</span>
+      <p v-if="v.additionalBatch">
+        {{
+          t('confirm.overall', {
+            summary: transfers(v.saved + v.sent, v.scheduled, !!folderName),
+            verified: number(v.verified),
+          })
+        }}
+      </p>
     </div>
   </ConfirmDialog>
 </template>

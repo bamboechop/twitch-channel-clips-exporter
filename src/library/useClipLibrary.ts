@@ -1,3 +1,4 @@
+import { number, region, t } from '../i18n'
 import { computed, readonly, ref, shallowRef, triggerRef, watch, type Ref } from 'vue'
 import {
   getCoreRowModel,
@@ -19,7 +20,12 @@ import {
   type Facet,
 } from './filters'
 
-export const columns = { title: 'Clip', game: 'Game', views: 'Views', date: 'Created' }
+export const columns = {
+  title: 'common.clip',
+  game: 'common.game',
+  views: 'common.views',
+  date: 'common.created',
+}
 const accessors = {
   id: (clip: LibraryClip) => clip.id,
   date: (clip: LibraryClip) => Date.parse(clip.created_at),
@@ -37,7 +43,7 @@ const definitions: ColumnDef<LibraryClip>[] = Object.entries(accessors).map(([id
     const b = accessorFn(right.original)
     if (typeof a === 'number' && typeof b === 'number') return a - b
     if (id === 'id') return a < b ? -1 : a > b ? 1 : 0
-    return String(a).localeCompare(String(b))
+    return String(a).localeCompare(String(b), region.value)
   },
 }))
 
@@ -89,7 +95,10 @@ export function useClipLibrary(
   const range = computed(() => {
     const start = (page.value - 1) * pageSize.value
     return rows.value.length
-      ? `${start + 1}–${start + rows.value.length} of ${sorted.value.length}`
+      ? t('common.of', {
+          current: number(start + 1) + '–' + number(start + rows.value.length),
+          total: number(sorted.value.length),
+        })
       : ''
   })
   const onPage = computed(() => rows.value.filter((clip) => selected.value.has(clip.id)).length)

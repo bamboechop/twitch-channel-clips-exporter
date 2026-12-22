@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { ArrowUpRight, LogOut, History } from '@lucide/vue'
+import { t, locale } from '../i18n'
+import { ArrowUpRight, LogOut, History, Globe } from '@lucide/vue'
 import { ref } from 'vue'
 import SideDrawer from './SideDrawer.vue'
 import HelpTopics from '../app/HelpTopics.vue'
 import PrivacyNotice from '../app/PrivacyNotice.vue'
 import { useApp } from '../app/context'
-const { login, ask, activity } = useApp()
-const drawer = ref<'How it works' | 'Privacy'>()
+const { login, ask, activity, changeLanguage } = useApp()
+const drawer = ref<'help' | 'privacy'>()
+function chooseLanguage(event: Event) {
+  const language = (event.target as HTMLSelectElement).value
+  if (language === 'de' || language === 'en') changeLanguage(language)
+}
 </script>
 <template>
   <header class="top" :class="{ 'signed-in': login }">
@@ -15,24 +20,34 @@ const drawer = ref<'How it works' | 'Privacy'>()
         <img src="/clapperboard.svg" alt="" width="35" height="35" />Channel Clips Exporter
       </div>
       <div class="welcome-links">
-        <button class="plain" aria-haspopup="dialog" @click="drawer = 'How it works'">
-          How it works
+        <button class="plain" aria-haspopup="dialog" @click="drawer = 'help'">
+          {{ t('common.help') }}
         </button>
-        <button class="plain" aria-haspopup="dialog" @click="drawer = 'Privacy'">Privacy</button>
+        <button class="plain" aria-haspopup="dialog" @click="drawer = 'privacy'">
+          {{ t('common.privacy') }}
+        </button>
 
+        <label class="language-switch">
+          <Globe aria-hidden="true" />
+          <select :aria-label="t('common.language')" :value="locale" @change="chooseLanguage">
+            <option value="en" lang="en" aria-label="English">EN</option>
+            <option value="de" lang="de" aria-label="Deutsch">DE</option>
+          </select>
+        </label>
         <template v-if="login"
           ><button
             class="plain"
             aria-haspopup="dialog"
-            aria-label="Session activity"
-            title="Session activity"
+            id="activity-trigger"
+            :aria-label="t('common.activity')"
+            :title="t('common.activity')"
             @click="activity.open.value = true"
           >
             <History /></button
           ><span class="account-divider" aria-hidden="true"></span
           ><b class="avatar" aria-hidden="true">{{ login.slice(0, 1).toUpperCase() }}</b
           ><strong>{{ login }}</strong
-          ><button class="plain" aria-label="Sign out" @click="ask('signout')">
+          ><button class="plain" :aria-label="t('common.signOut')" @click="ask('signout')">
             <LogOut /></button></template
         ><a
           v-else
@@ -44,8 +59,12 @@ const drawer = ref<'How it works' | 'Privacy'>()
       </div>
     </div>
   </header>
-  <SideDrawer v-if="drawer" :title="drawer" @close="drawer = undefined">
-    <HelpTopics v-if="drawer === 'How it works'" />
+  <SideDrawer
+    v-if="drawer"
+    :title="drawer === 'help' ? t('common.help') : t('common.privacy')"
+    @close="drawer = undefined"
+  >
+    <HelpTopics v-if="drawer === 'help'" />
     <PrivacyNotice v-else />
   </SideDrawer>
 </template>
@@ -113,6 +132,42 @@ const drawer = ref<'How it works' | 'Privacy'>()
   }
   .top.signed-in .welcome-links {
     gap: 2px;
+  }
+}
+.language-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--faint);
+}
+.language-switch select {
+  background: #151519;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 0;
+}
+@media (max-width: 760px) {
+  .language-switch svg {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .top .container {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 9px;
+  }
+  .top .wordmark {
+    max-width: none;
+    font-size: 15px;
+  }
+  .top .welcome-links,
+  .top.signed-in .welcome-links {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .top.signed-in .wordmark img {
+    display: block;
   }
 }
 </style>

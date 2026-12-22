@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { cycleFocus } from './dialogFocus'
 import { X } from '@lucide/vue'
@@ -31,7 +32,9 @@ onBeforeUnmount(() => {
     <div class="modal-body">
       <div class="choice-symbol"><slot name="icon" /></div>
       <h2 id="confirm-title">{{ title }}</h2>
-      <button class="plain close" aria-label="Close" @click="$emit('dismiss')"><X /></button>
+      <button class="plain close" :aria-label="t('common.close')" @click="$emit('dismiss')">
+        <X />
+      </button>
       <p id="confirm-description">{{ description }}</p>
       <slot />
       <footer>

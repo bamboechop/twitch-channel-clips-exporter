@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { ref } from 'vue'
 const pinned = ref(false)
 const images = Object.values(
@@ -9,7 +10,7 @@ const positions = [-1, 0, 1, -2, 2]
 <template>
   <button
     class="pile"
-    aria-label="Spread illustration cards"
+    :aria-label="t('common.illustration')"
     :aria-pressed="pinned"
     @click="pinned = !pinned"
     @keydown.esc="pinned = false"

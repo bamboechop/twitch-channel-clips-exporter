@@ -40,5 +40,5 @@ export async function openLibrary(
     r.fulfill({ contentType: 'text/html', body: '<html><body>Mock Twitch player</body></html>' }),
   )
   await page.goto('/?broadcaster_id=ignored')
-  await page.getByRole('button', { name: 'Sign in with Twitch' }).click()
+  await page.getByRole('button', { name: /^(Sign in with Twitch|Mit Twitch anmelden)$/ }).click()
 }

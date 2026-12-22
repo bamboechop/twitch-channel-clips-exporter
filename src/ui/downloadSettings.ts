@@ -1,7 +1,10 @@
-export const downloadSettings = /Firefox\//.test(navigator.userAgent)
-  ? 'Firefox Settings › General › Files and Applications › Downloads'
+import { computed } from 'vue'
+import { t } from '../i18n'
+const settingsKey = /Firefox\//.test(navigator.userAgent)
+  ? 'folder.firefox'
   : /Edg\//.test(navigator.userAgent)
-    ? 'Edge Settings › Downloads'
+    ? 'folder.edge'
     : /Chrome\//.test(navigator.userAgent)
-      ? 'Chrome Settings › Downloads'
-      : 'your browser’s download settings'
+      ? 'folder.chrome'
+      : 'folder.other'
+export const downloadSettings = computed(() => t(settingsKey))

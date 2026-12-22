@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, quantity } from '../i18n'
 import { computed, ref } from 'vue'
 import { RotateCcw, FolderCheck } from '@lucide/vue'
 import { useApp } from '../app/context'
@@ -23,33 +24,32 @@ function picked() {
       <div v-for="file in v.retries.slice(0, 3)" :key="file.index" class="clip">
         <ClipThumbnail :clip="file.clip" /><span class="caption"
           ><strong>{{ clipTitle(file.clip) }}</strong>
-          <span>{{ file.format }} · {{ clipDate(file.clip) }}</span></span
+          <span>{{ t('review.' + file.format) }} · {{ clipDate(file.clip) }}</span></span
         >
       </div>
     </div>
     <p class="guide-note">
-      Retry individual formats in the clip list or retry all affected files. Verified copies stay
-      untouched.
+      {{ t('folder.retry') }}
     </p>
     <div class="export-actions">
       <button class="primary" :disabled="busy" @click="ask('retry')">
-        <RotateCcw />Retry {{ count }} {{ count === v.missing ? 'missing ' : ''
-        }}{{ count === 1 ? 'file' : 'files' }}
+        <RotateCcw />{{
+          quantity(count === v.missing ? 'folder.retryMissing' : 'folder.retryFiles', count)
+        }}
       </button>
     </div>
   </template>
   <p v-if="v.unreadable" class="guide-note">
-    Some files couldn’t be read. Restore folder access and recheck before retrying.
+    {{ t('folder.unreadable') }}
   </p>
   <template v-if="v.sent || v.saved">
     <template v-if="v.sent">
       <p v-if="!v.verified && !v.mismatched" class="guide-note">
-        Wait for downloads to finish, then choose the folder containing your MP4s. Nothing is
-        uploaded. Restore your browser settings when finished.
+        {{ t('folder.wait') }}
       </p>
       <label class="finished"
-        ><input type="checkbox" v-model="finished" :disabled="busy" /> Browser downloads have
-        finished</label
+        ><input type="checkbox" v-model="finished" :disabled="busy" />
+        {{ t('folder.finished') }}</label
       >
       <input
         ref="input"
@@ -58,7 +58,7 @@ function picked() {
         multiple
         hidden
         :disabled="busy || !finished"
-        aria-label="Select download folder"
+        :aria-label="t('folder.select')"
         @change="picked"
       />
     </template>
@@ -70,7 +70,7 @@ function picked() {
         }"
         @click="folderName ? verifyFolder() : input?.click()"
       >
-        <FolderCheck />{{ v.verified || v.mismatched ? 'Recheck folder' : 'Verify folder' }}
+        <FolderCheck />{{ v.verified || v.mismatched ? t('folder.recheck') : t('folder.verify') }}
       </button>
     </div>
   </template>

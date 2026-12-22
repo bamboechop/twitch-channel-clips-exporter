@@ -101,6 +101,9 @@
 .queue-tools .select {
   width: 160px;
 }
+.queue-tools .select:lang(de) {
+  width: 230px;
+}
 .queue-tools .select select {
   padding-right: 28px;
 }
@@ -432,6 +435,9 @@
   .queue-tools .select {
     width: 136px;
   }
+  .queue-tools .select:lang(de) {
+    width: 188px;
+  }
   .queue-tools .select > svg:first-child {
     display: none;
   }
@@ -441,6 +447,15 @@
   }
   .queue-tools .select > svg:last-child {
     margin-left: auto;
+  }
+}
+@media (max-width: 400px) {
+  .queue-tools:lang(de) .select {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .queue-tools:lang(de) .find {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 540px) {

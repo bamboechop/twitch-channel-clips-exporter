@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, ref, watch, watchPostEffect } from 'vue'
 import { CheckCircle2, CircleAlert, History, Info, TriangleAlert, X } from '@lucide/vue'
 import { useApp } from './context'
@@ -58,7 +59,7 @@ function close() {
     notice.value?.contains(document.activeElement) &&
     document.activeElement?.matches(':focus-visible')
   )
-    document.querySelector<HTMLElement>('header [aria-label="Session activity"]')?.focus()
+    document.querySelector<HTMLElement>('#activity-trigger')?.focus()
   dismiss()
 }
 function onBlur() {
@@ -86,11 +87,13 @@ watch([open, latest], () => {
   >
     <component :is="icons[latest[0]]" />
     <span :aria-hidden="!!announcement">{{ latest[1] }}</span>
-    <button class="plain" aria-haspopup="dialog" @click="open = true"><History />Activity</button>
-    <button class="plain" aria-label="Dismiss message" @click="close"><X /></button>
+    <button class="plain" aria-haspopup="dialog" @click="open = true">
+      <History />{{ t('common.history') }}
+    </button>
+    <button class="plain" :aria-label="t('common.dismiss')" @click="close"><X /></button>
   </div>
-  <SideDrawer v-if="open" title="Session activity" @close="open = false">
-    <p>{{ messages.length ? 'Recent messages from this tab' : 'No activity yet in this tab.' }}</p>
+  <SideDrawer v-if="open" :title="t('common.activity')" @close="open = false">
+    <p>{{ messages.length ? t('common.recent') : t('common.noActivity') }}</p>
     <ol>
       <li v-for="([tone, message], i) in messages" :key="i" class="activity-row" :class="tone">
         <component :is="icons[tone]" />{{ message }}

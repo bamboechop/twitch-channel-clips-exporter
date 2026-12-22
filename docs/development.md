@@ -9,7 +9,9 @@ npm ci
 npm run dev
 ```
 
-Open [the local app](http://localhost:5173). Access and refresh tokens stay in tab memory. A reload ends the local session. Twitch bundles downloads and creating clips from VODs under `channel:manage:clips`. This app only reads clips and requests downloads. Only page size, sorting and format preferences can persist. Local verification reads the selected file on the device.
+Open [the local app](http://localhost:5173). Access and refresh tokens stay in tab memory. A reload ends the local session. Twitch bundles downloads and creating clips from VODs under `channel:manage:clips`. This app only reads clips and requests downloads. Only page size, sorting, export format and a manual language choice can persist. Local verification reads the selected file on the device.
+
+Keep the [English](../src/i18n/en.ts) and [German](../src/i18n/de.ts) Vue I18n messages in sync. Translate at render time so a language change updates existing errors and activity messages. Use stable values for filters, queue state and filenames. The catalog tests check interpolation and plural forms, and [browser tests](../tests/i18n.spec.ts) change language during a transfer.
 
 ## Production build
 

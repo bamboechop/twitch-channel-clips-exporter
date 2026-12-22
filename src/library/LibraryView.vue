@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, number, quantity, clipsCount, localizeError } from '../i18n'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   ArrowDown,
@@ -47,10 +48,15 @@ const {
   setFilters,
 } = library
 const pending = computed(() => loading.value && !clips.value.length)
-const clipCount = computed(
-  () => clips.value.length + (clips.value.length === 1 ? ' clip' : ' clips'),
-)
+const clipCount = computed(() => clipsCount(clips.value.length))
 const partial = computed(() => issues.value.length > 0)
+const bulkLabel = computed(() => {
+  const all = shown.value === sorted.value.length
+  if (!partial.value)
+    return quantity(all ? 'library.deselectAll' : 'library.selectAll', sorted.value.length)
+  if (sorted.value.length === 1) return all ? t('library.deselectOne') : t('library.selectOne')
+  return quantity(all ? 'library.deselectLoaded' : 'library.selectLoaded', sorted.value.length)
+})
 const empty = computed(() => !loading.value && !clips.value.length)
 const open = ref(false)
 const panel = ref<HTMLElement>()
@@ -117,22 +123,14 @@ watch(
     v-if="empty"
     library
     :kind="error || partial ? 'Error' : 'Empty'"
-    :title="error || partial ? 'Could not load clips' : 'No clips on this channel yet'"
-    :body="
-      error ||
-      issues[0]?.message ||
-      'Clips made on your channel by you or your viewers will appear here.'
-    "
-    :detail="
-      error || partial
-        ? undefined
-        : 'Clips you made on other channels stay in those channels’ libraries.'
-    "
+    :title="error || partial ? t('library.loadError') : t('library.empty')"
+    :body="localizeError(error || issues[0]?.message) || t('library.emptyBody')"
+    :detail="error || partial ? undefined : t('library.emptyDetail')"
   >
     <button class="primary" @click="error || partial ? retry() : refresh()">
-      <RotateCcw />{{ error || partial ? 'Retry library' : 'Refresh library' }}
+      <RotateCcw />{{ error || partial ? t('library.retry') : t('library.refresh') }}
     </button>
-    <button class="plain" @click="reset">Switch account</button>
+    <button class="plain" @click="reset">{{ t('library.switchAccount') }}</button>
   </IllustratedState>
   <main
     v-else
@@ -141,11 +139,13 @@ watch(
   >
     <div class="library-title">
       <h1>
-        Clip library
+        {{ t('common.library') }}
         <span v-if="pending" class="ghost" aria-hidden="true"></span>
-        <span v-else :aria-label="partial ? clipCount + ' loaded' : clipCount">{{
-          clips.length
-        }}</span>
+        <span
+          v-else
+          :aria-label="partial ? t('library.partial', { count: clipCount }) : clipCount"
+          >{{ number(clips.length) }}</span
+        >
       </h1>
       <button
         class="plain"
@@ -154,8 +154,9 @@ watch(
         :aria-pressed="filters.only"
         @click="setFilters({ only: !filters.only })"
       >
-        <Layers />{{ filters.only ? 'Show all clips' : 'Selected only' }}
-        <b v-if="pending" class="ghost" aria-hidden="true"></b><b v-else>{{ selectedCount }}</b>
+        <Layers />{{ filters.only ? t('library.all') : t('library.selectedOnly') }}
+        <b v-if="pending" class="ghost" aria-hidden="true"></b
+        ><b v-else>{{ number(selectedCount) }}</b>
       </button>
     </div>
 
@@ -165,16 +166,18 @@ watch(
           id="filter-panel"
           ref="panel"
           class="filter-sidebar"
-          aria-label="Filter clips"
+          :aria-label="t('library.filter')"
           tabindex="-1"
           @keydown.esc.stop="closePanel"
         >
           <div>
-            <strong><SlidersHorizontal />Filters</strong>
+            <strong><SlidersHorizontal />{{ t('library.filters') }}</strong>
             <button class="plain" :disabled="!activeCount" @click="clearFilters(true)">
-              Clear
+              {{ t('library.clear') }}
             </button>
-            <button class="plain" aria-label="Close filters" @click="closePanel"><X /></button>
+            <button class="plain" :aria-label="t('library.closeFilters')" @click="closePanel">
+              <X />
+            </button>
           </div>
           <LibraryFilters v-if="open" />
         </aside>
@@ -186,7 +189,7 @@ watch(
             <LibraryTools v-model:open="open" />
             <LibraryPages
               v-if="sorted.length && !pending"
-              label="Clip pages"
+              :label="t('library.pages')"
               @navigate="afterPagination"
             />
             <div v-else class="pages-placeholder"></div>
@@ -199,26 +202,29 @@ watch(
             <span role="status">
               <LoaderCircle class="spin" />
               <span>
-                {{ clips.length ? 'Checking remaining clips…' : 'Finding your clips…' }}
-                <template v-if="count">{{ count }} found</template>
+                {{ clips.length ? t('library.checking') : t('library.finding') }}
+                <template v-if="count">{{ t('library.found', { n: number(count) }) }}</template>
               </span>
             </span>
-            <button class="plain" @click="reset">Cancel and sign out</button>
+            <button class="plain" @click="reset">{{ t('library.cancelSignOut') }}</button>
           </div>
           <div v-else-if="partial || error" class="bulk incomplete-clips">
             <span role="alert"
               ><TriangleAlert />
               <span
-                >{{ clipCount }} loaded. Scan incomplete. {{ error || issues[0]?.message }}</span
+                >{{ t('library.scan', { count: clipCount }) }}
+                {{ localizeError(error || issues[0]?.message) }}</span
               >
             </span>
-            <button class="plain" aria-label="Retry remaining clips" @click="retry">
-              <RotateCcw />Retry remaining clips
+            <button class="plain" :aria-label="t('library.retryRemaining')" @click="retry">
+              <RotateCcw />{{ t('library.retryRemaining') }}
             </button>
           </div>
           <div v-if="metadataFailed && !loading" class="bulk incomplete-clips">
-            <span role="status"><TriangleAlert />Some game names could not be loaded.</span>
-            <button class="plain" @click="retryMetadata"><RotateCcw />Retry game names</button>
+            <span role="status"><TriangleAlert />{{ t('library.gamesError') }}</span>
+            <button class="plain" @click="retryMetadata">
+              <RotateCcw />{{ t('library.retryGames') }}
+            </button>
           </div>
           <div v-if="rows.length && !pending" class="bulk library-bulk">
             <label>
@@ -229,21 +235,17 @@ watch(
                 :indeterminate="onPage > 0 && onPage < rows.length"
                 @change="changeSelection(() => bulk(false), $event)"
               />
-              This page ({{ rows.length }})
+              {{ t('library.page', { n: rows.length }) }}
             </label>
             <button class="plain" @click="changeSelection(() => bulk(true), $event)">
-              {{ shown === sorted.length ? 'Deselect' : 'Select' }}
-              <template v-if="partial && sorted.length === 1">loaded clip</template>
-              <template v-else
-                >all {{ sorted.length }} {{ partial ? 'loaded matches' : 'matching' }}</template
-              >
+              {{ bulkLabel }}
             </button>
             <button
               v-if="selectedCount"
               class="plain"
               @click="changeSelection(clearSelection, $event)"
             >
-              Clear all ({{ selectedCount }})
+              {{ t('library.clearAll', { n: number(selectedCount) }) }}
             </button>
           </div>
 
@@ -251,16 +253,22 @@ watch(
             v-if="!rows.length && !pending"
             kind="Empty"
             embedded
-            title="No clips match your filters"
-            body="Try a different search or widen the date range."
-            detail="Clearing filters keeps your current selection."
+            :title="t('library.noMatch')"
+            :body="t('library.noMatchBody')"
+            :detail="t('library.noMatchDetail')"
           >
-            <button class="primary" @click="clearFilters()">Clear filters</button>
+            <button class="primary" @click="clearFilters()">{{ t('library.clearFilters') }}</button>
           </IllustratedState>
 
-          <div v-else class="clip-grid" role="table" aria-label="Clips" :aria-busy="pending">
+          <div
+            v-else
+            class="clip-grid"
+            role="table"
+            :aria-label="t('library.clips')"
+            :aria-busy="pending"
+          >
             <div class="gridrow labels" role="row">
-              <span role="columnheader" aria-label="Selection"></span>
+              <span role="columnheader" :aria-label="t('library.selection')"></span>
               <span
                 v-for="(label, key) in columns"
                 :key="key"
@@ -273,10 +281,10 @@ watch(
                   class="plain column-sort"
                   :class="{ highlight: order.id === key }"
                   :disabled="pending"
-                  :aria-label="'Sort by ' + label"
+                  :aria-label="t('library.sortBy', { label: t(label) })"
                   @click="sort(key)"
                 >
-                  {{ label
+                  {{ t(label)
                   }}<component
                     :is="order.id !== key ? ArrowUpDown : order.desc ? ArrowDown : ArrowUp"
                   />
@@ -294,7 +302,7 @@ watch(
               <span role="cell">
                 <input
                   type="checkbox"
-                  :aria-label="'Select clip: ' + clipTitle(clip)"
+                  :aria-label="t('library.select', { title: clipTitle(clip) })"
                   :checked="hasSelection(clip.id)"
                   @change="changeSelection(() => toggle(clip.id), $event)"
                 />
@@ -309,12 +317,12 @@ watch(
                   <ClipThumbnail :clip="clip" />
                   <span class="caption"
                     ><strong>{{ clipTitle(clip) }}</strong
-                    ><span>by {{ creatorName(clip) }}</span></span
+                    ><span>{{ t('library.by', { name: creatorName(clip) }) }}</span></span
                   >
                 </button>
               </span>
               <span role="cell" :title="gameName(clip)">{{ gameName(clip) }}</span>
-              <span role="cell">{{ (clip.view_count || 0).toLocaleString() }}</span>
+              <span role="cell">{{ number(clip.view_count || 0) }}</span>
               <span role="cell">{{ clipDate(clip) }}</span>
             </div>
 
@@ -338,7 +346,7 @@ watch(
         </div>
         <LibraryPages
           v-if="sorted.length && !pending"
-          label="Clip pages below list"
+          :label="t('library.pagesBelow')"
           @navigate="afterPagination"
         />
       </div>

@@ -106,6 +106,7 @@ function createAppState() {
     reset: auth.reset,
     cancelSignIn: auth.cancelSignIn,
     prefs,
+    changeLanguage: (language: 'en' | 'de') => update({ language }),
     changeFormat: (format: typeof prefs.value.format) => update({ format }),
     inventory: {
       clips: inventory.clips,

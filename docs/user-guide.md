@@ -4,6 +4,10 @@
 
 The library scans from channel creation through the start of the scan. Twitch does not report an authoritative inventory total. If a date window could not be checked, the library shows the clips retrieved so far and offers to retry the unresolved windows.
 
+## Language
+
+The app uses the first German or English entry in your browser’s language list, with English as the fallback. Use **DE** or **EN** in the header to switch at any time, even while downloading. This browser remembers your choice across sessions. Changing the interface language leaves your filters, selection, clip titles and filenames intact.
+
 ## Help, activity and privacy
 
 Open **How it works** before or after signing in. Search the questions or read the suggested topic for the current step. Help and **Session activity** leave an active export running. Use the history icon in the header or **Activity** in a notification to see the last eight messages, newest first. The history is private to this tab’s session.

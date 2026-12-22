@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { X } from '@lucide/vue'
 import { cycleFocus } from './dialogFocus'
@@ -54,7 +55,7 @@ onBeforeUnmount(() => {
     <div>
       <header>
         <h2 id="drawer-heading">{{ title }}</h2>
-        <button class="plain" aria-label="Close" @click="close"><X /></button>
+        <button class="plain" :aria-label="t('common.close')" @click="close"><X /></button>
       </header>
       <slot />
     </div>

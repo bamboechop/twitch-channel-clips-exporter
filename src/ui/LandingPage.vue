@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { ref } from 'vue'
 import { ChevronDown, ShieldCheck } from '@lucide/vue'
 
@@ -10,10 +11,13 @@ const expanded = ref(false)
   <main class="landing">
     <div class="welcome-simple">
       <div class="welcome-fan"><WelcomeFan /></div>
-      <h1>Download your <em>Twitch clips.</em></h1>
+      <i18n-t keypath="common.headline" tag="h1" scope="global"
+        ><template #clips
+          ><em>{{ t('common.headlineClips') }}</em></template
+        ></i18n-t
+      >
       <p>
-        Select clips from your channel and review their landscape and portrait versions. Save each
-        video as an MP4.
+        {{ t('common.intro') }}
       </p>
       <div class="connect-area">
         <button class="primary twitch-connect" @click="$emit('connect')">
@@ -24,7 +28,7 @@ const expanded = ref(false)
             />
             <path d="M11 5.5h1.7v5H11zm5 0h1.7v5H16z" />
           </svg>
-          Sign in with Twitch
+          {{ t('common.signIn') }}
         </button>
         <button
           class="plain permission-toggle"
@@ -32,18 +36,16 @@ const expanded = ref(false)
           aria-controls="permission-info"
           @click="expanded = !expanded"
         >
-          <ShieldCheck />Why does Twitch ask to manage clips?<ChevronDown />
+          <ShieldCheck />{{ t('common.permission') }}<ChevronDown />
         </button>
         <p v-show="expanded" id="permission-info">
-          Twitch bundles clip downloads and clip creation from VODs under one permission. Channel
-          Clips Exporter only reads your channel’s clips and requests downloads you choose. It never
-          creates or edits clips.
+          {{ t('common.permissionDetail') }}
         </p>
       </div>
     </div>
     <footer>
-      <span>Independent tool for Twitch broadcasters</span>
-      <span>Videos go straight to your device</span>
+      <span>{{ t('common.independent') }}</span>
+      <span>{{ t('common.local') }}</span>
     </footer>
   </main>
 </template>
