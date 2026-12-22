@@ -59,7 +59,9 @@ Clip previews load Twitch’s official player on demand and pass the current hos
 
 ## Production build
 
-Copy [.env.production.example](.env.production.example) to `.env.production.local` for the production build. Run `npm run build` and publish only built output. Self-hosted Umami counts start-page loads only on the exact production origin, with no tracker script or callback tracking. Omitting the website ID disables it. See [hosting and analytics](docs/hosting.md), [privacy review](docs/privacy-review.md), the [owner deployment runbook](docs/deployment.md) and [Phase 6 acceptance](docs/phase-6-acceptance.md).
+On the VPS, clone `main` directly into `~/apps/clips.bamboechop.at` and copy [.env.production.example](.env.production.example) to `.env.production.local` once. Serve only `dist/` through nginx. Run `npm run deploy` from the checkout for the first build and each update. It pulls with `--ff-only`, checks the production settings, deletes `dist/` and `node_modules/`, installs locked dependencies and builds in place. The site is unavailable until the build succeeds.
+
+Use `npm run build` for a local build without pulling or reinstalling. Self-hosted Umami counts start-page loads only on the exact production origin, with no tracker script or callback tracking. See [hosting and analytics](docs/hosting.md), [privacy review](docs/privacy-review.md), the [owner deployment runbook](docs/deployment.md) and [Phase 6 acceptance](docs/phase-6-acceptance.md).
 
 ## Checks
 

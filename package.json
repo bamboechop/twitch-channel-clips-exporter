@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
+    "deploy": "git pull --ff-only && node scripts/prepare-deploy.mjs && npm ci --include=dev && npm run build",
     "build": "vue-tsc --noEmit && vite build",
     "test": "vitest run src",
     "test:e2e": "playwright test",
