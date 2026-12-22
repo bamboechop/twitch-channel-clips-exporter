@@ -44,7 +44,7 @@ Issues appear first in results. Search or filter by status and use **Retry** bes
 
 ## Development
 
-Use Node.js 24 and npm. Copy [.env.example](.env.example) to `.env.local` for the shared public Twitch client. Its registered callbacks are `http://localhost:5173/auth/callback` and `https://clips.bamboechop.at/auth/callback`. The app uses the current origin. Only public IDs belong in these files. Restart Vite after changing them.
+Use Node.js 24 and npm. [Register your own public Twitch application](https://dev.twitch.tv/docs/authentication/register-app/) with `http://localhost:5173/auth/callback` for development. Copy [.env.example](.env.example) to `.env.local` and fill in `VITE_TWITCH_CLIENT_ID`. Restart Vite after changes. Keep real IDs in ignored files. Never put secrets in Vite variables.
 
 ```sh
 npm ci
@@ -59,7 +59,9 @@ Clip previews load Twitch’s official player on demand and pass the current hos
 
 ## Production build
 
-On the VPS, clone `main` directly into `~/apps/clips.bamboechop.at` and copy [.env.production.example](.env.production.example) to `.env.production.local` once. Serve only `dist/` through nginx. Run `npm run deploy` from the checkout for the first build and each update. It pulls with `--ff-only`, checks the production settings, deletes `dist/` and `node_modules/`, installs locked dependencies and builds in place. The site is unavailable until the build succeeds.
+On the VPS, clone `main` directly into `~/apps/clips.bamboechop.at` and copy [.env.production.example](.env.production.example) to `.env.production.local` once. Fill in your own Twitch client ID and Umami website UUID. Serve only `dist/` through nginx. Run `npm run deploy` from the checkout for the first build and each update. It pulls with `--ff-only`, checks the production settings, deletes `dist/` and `node_modules/`, installs locked dependencies and builds in place. The site is unavailable until the build succeeds.
+
+For another host, register its exact HTTPS `/auth/callback` with your own Twitch application and adapt the nginx example and privacy notice. The built-in analytics integration runs exclusively on `https://clips.bamboechop.at`. A separate installation can use `npm ci` and `npm run build` without analytics.
 
 Use `npm run build` for a local build without pulling or reinstalling. Self-hosted Umami counts start-page loads only on the exact production origin, with no tracker script or callback tracking. See [hosting and analytics](docs/hosting.md), [privacy review](docs/privacy-review.md), the [owner deployment runbook](docs/deployment.md) and [Phase 6 acceptance](docs/phase-6-acceptance.md).
 

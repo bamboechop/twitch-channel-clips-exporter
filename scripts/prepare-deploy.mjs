@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { env, versions } from 'node:process'
 import { parseEnv } from 'node:util'
 
@@ -7,13 +7,17 @@ if (versions.node.split('.')[0] !== '24') throw new Error('Deployment requires N
 if (env.NODE_ENV && env.NODE_ENV !== 'production')
   throw new Error('Unset NODE_ENV before deploying.')
 
-const expected = parseEnv(readFileSync('.env.production.example', 'utf8'))
-const configured = parseEnv(readFileSync('.env.production.local', 'utf8'))
-for (const key of ['VITE_TWITCH_CLIENT_ID', 'VITE_UMAMI_WEBSITE_ID']) {
-  if (!expected[key] || (env[key] ?? configured[key]) !== expected[key]) {
-    throw new Error(`Check ${key} in .env.production.local and the shell environment.`)
-  }
+// No dependencies are installed yet. Read literal IDs in Vite's production precedence order.
+const configured = {}
+for (const file of ['.env', '.env.local', '.env.production', '.env.production.local']) {
+  if (existsSync(file)) Object.assign(configured, parseEnv(readFileSync(file, 'utf8')))
 }
+const twitch = env.VITE_TWITCH_CLIENT_ID ?? configured.VITE_TWITCH_CLIENT_ID
+const umami = env.VITE_UMAMI_WEBSITE_ID ?? configured.VITE_UMAMI_WEBSITE_ID
+if (!/^[a-z0-9]+$/i.test(twitch ?? ''))
+  throw new Error('Set VITE_TWITCH_CLIENT_ID to your own Twitch client ID before deploying.')
+if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(umami ?? ''))
+  throw new Error('Set VITE_UMAMI_WEBSITE_ID to your own Umami website UUID before deploying.')
 
 for (const directory of ['dist', 'node_modules']) {
   rmSync(directory, { recursive: true, force: true })

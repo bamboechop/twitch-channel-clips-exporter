@@ -16,11 +16,10 @@ Check the shared public Twitch registration for `http://localhost:5173/auth/call
 
 ```bash
 cd "$HOME/apps/clips.bamboechop.at" &&
-  cp -n .env.production.example .env.production.local &&
-  npm run deploy
+  cp -n .env.production.example .env.production.local
 ```
 
-The example contains both production IDs. The copy preserves any existing file. Resolve conflicting shell variables or environment files before deployment. Ensure the nginx worker can traverse the parent directories and read the generated files. Print the absolute document root with `realpath dist`.
+The example is intentionally blank. Edit the ignored `.env.production.local` on the VPS and supply your own Twitch client ID and Umami website UUID. If you already use `.env`, skip the copy and set the variables there instead. Check for stale values in higher-priority files and the shell. Use literal IDs only. Run the update command below for the first build too. Ensure the nginx worker can traverse the parent directories and read the generated files. Print the absolute document root with `realpath dist`.
 
 ## Updates
 
@@ -40,9 +39,7 @@ Verify the output after each build and repeat the smoke tests once nginx is conf
 ```bash
 test -s dist/index.html &&
   test -s dist/clapperboard.svg &&
-  grep -Fq 'o78hox51h5ngemhq4asnaiay1bwx1k' dist/assets/*.js &&
-  grep -Fq 'aa551f01-44f8-4bba-9ee7-b7fa492077f5' dist/assets/*.js &&
-  echo "Production files and IDs verified"
+  echo "Production files present"
 ```
 
 ## nginx configuration
