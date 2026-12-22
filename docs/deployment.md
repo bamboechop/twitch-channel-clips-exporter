@@ -4,7 +4,7 @@ Use Bash as your regular deployment user on the German Hetzner VPS. Node.js 24, 
 
 ## First deployment
 
-Use the existing empty directory or create it. If this is already a checkout, skip the clone and verify the branch and remote before proceeding.
+The live site already has a checkout, certificate and enabled nginx site. For routine updates skip to [Updates](#updates). For a fresh installation use the existing empty directory or create it. If this is already a checkout, skip the clone and verify the branch and remote before proceeding.
 
 ```bash
 mkdir -p "$HOME/apps/clips.bamboechop.at"
@@ -19,7 +19,7 @@ cd "$HOME/apps/clips.bamboechop.at" &&
   cp -n .env.production.example .env.production.local
 ```
 
-The example is intentionally blank. Edit the ignored `.env.production.local` on the VPS and supply your own Twitch client ID and Umami website UUID. If you already use `.env`, skip the copy and set the variables there instead. Check for stale values in higher-priority files and the shell. Use literal IDs only. Run the update command below for the first build too. Ensure the nginx worker can traverse the parent directories and read the generated files. Print the absolute document root with `realpath dist`.
+The example is intentionally blank. Edit the ignored `.env.production.local` on the VPS and supply your own Twitch client ID and Umami website UUID. If you already use `.env`, skip the copy and set the variables there instead. Limit the file to the deployment user with `chmod 600 .env.production.local` (or `chmod 600 .env` if used). Check for stale values in higher-priority files and the shell. Use literal IDs only. Run the update command below for the first build too. Ensure the nginx worker can traverse the parent directories and read the generated files. Print the absolute document root with `realpath dist`.
 
 ## Updates
 
@@ -44,13 +44,14 @@ test -s dist/index.html &&
 
 ## nginx configuration
 
-Use [nginx.example.conf](nginx.example.conf) inside the existing `http` context. Set `root` to the absolute path printed by `realpath dist`. Adjust the certificate paths, listeners and IPv6 coverage. Check DNS for every published address, certificate name and chain, and the default servers on each socket. Confirm HSTS is appropriate before enabling its one-year policy. Check host-level logging **before** exposing the site. Review [delivery and logging](hosting.md) for early request errors, header inheritance and CSP.
+On the production VPS, `realpath dist` resolves to `/srv/apps/clips.bamboechop.at/dist`. The file in `/etc/nginx/sites-enabled/` is a symlink to `/etc/nginx/sites-available/clips.bamboechop.at`. Edit the existing site in place. Do not install a second copy in `conf.d`. Changes to the [example](nginx.example.conf) need to be applied to nginx separately.
+
+Keep the IPv4 and IPv6 listeners, HTTP/2 and Certbot-managed certificate paths under `/etc/letsencrypt/live/clips.bamboechop.at/`. The example assumes an existing certificate and uses placeholders. On another host, adapt the paths, listeners and document root. Check DNS for every published address, certificate name and chain, and the default servers on each socket. Confirm HSTS is appropriate before enabling its one-year policy. Check host-level logging **before** exposing the site. Review [delivery and logging](hosting.md) for early request errors, header inheritance and CSP.
 
 ```bash
 cat docs/nginx.example.conf
-# Adapt the include path for your server and paste the adjusted configuration.
-sudoedit /etc/nginx/conf.d/clips.bamboechop.at.conf
-sudo nginx -t && sudo nginx -s reload
+sudoedit /etc/nginx/sites-available/clips.bamboechop.at
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Back up any existing configuration privately before editing it. Reload nginx only for configuration changes. Ordinary updates take effect as soon as the files are rebuilt. Check for inherited open file caching if updates appear delayed.
@@ -84,7 +85,7 @@ curl -sSi -X OPTIONS https://insights.bamboechop.at/insight \
   -H 'Access-Control-Request-Headers: content-type'
 ```
 
-Compare with [Stage B](phase-6-acceptance.md). The last command checks preflight without submitting a pageview. Expect a successful response allowing this origin, POST and Content-Type, or applicable wildcards. Do not paste test results containing real request data elsewhere.
+Compare with [production acceptance](phase-6-acceptance.md). The last command checks preflight without submitting a pageview. Expect a successful response allowing this origin, POST and Content-Type, or applicable wildcards. Do not paste test results containing real request data elsewhere.
 
 Inspect effective configuration privately with `sudo nginx -T`. Check each local log directory with the following example, adapting paths. Look at rotated files, journal, forwarded logs, alerts, default hosts, diagnostics, backup and provider settings separately. Allow for buffering. A clean grep alone cannot establish log safety.
 
@@ -92,7 +93,7 @@ Inspect effective configuration privately with `sudo nginx -T`. Check each local
 sudo grep -rFl -- "$MARK" /var/log/nginx || test "$?" -eq 1
 ```
 
-If a marker appears, a sink remains unknown, or the callback redirects, stop before login, correct the configuration and repeat. Check the Privacy drawer, links, blocked analytics and storage in clean browser profiles. Complete Stage B before real Twitch testing. Then follow Stages C and D.
+If a marker appears, a sink remains unknown, or the callback redirects, stop before login, correct the configuration and repeat. Check the Privacy drawer, links, blocked analytics and storage in clean browser profiles. Use the [acceptance checklist](phase-6-acceptance.md) to record hosted results.
 
 ## Recovery
 
@@ -112,4 +113,4 @@ Replace `GOOD_COMMIT` before running the block. Leave the checkout at that revis
 - Confirm actual hosting and Umami logs, diagnostic sinks, retention, access, backups, restoration and deletion. Confirm whether the expected indefinite analytics retention is necessary and defensible.
 - Confirm the operator details, contact handling, recipients, processors, legal bases, transfer safeguards and rights procedures. Update the notice to match the verified deployment before public use.
 - Resolve [consent and Twitch questions](privacy-review.md) for preferences, visitor counting and opt-out, embed storage, content rights and deletion. If changes are necessary, obtain a product decision first.
-- Confirm the public API preflight, dashboard configuration, production CSP, delivery hosts, rollback exercise and real browser results. Record only sanitized evidence.
+- A rollback rehearsal remains unconfirmed. Repeat the hosted checks after changes to nginx, the collector or the Twitch registration. Record only sanitized evidence.

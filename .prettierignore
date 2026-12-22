@@ -3,6 +3,5 @@ dist
 test-results
 playwright-report
 package-lock.json
-docs/v1-plan.md
-docs/naming-screen.md
+docs/archive/v1-plan.md
 *.svg

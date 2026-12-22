@@ -13,7 +13,7 @@ Use the reviewed commit locally with the registered development callback. Record
 
 The local 300-file Chromium exercise used synthetic 1 MiB payloads, a stub picker and browser-managed storage. The run used 30 initial lookups, stopped at 72 saves and continued the remaining 228. All 300 files verified with a peak of one simultaneous media request. After forced garbage collection the JavaScript heap measured about 7.6 MiB before transfer, 9.2 MiB after verification and 6.2 MiB after sign-out. The longest observed interval on a 100 ms timer was about 110 ms. This single local observation excludes native buffers, disk cache and browser-process memory. The app buffers and hashes one video at a time. Browser handoffs can retain up to four object URLs during the short release window. Memory and throughput with large real videos need human observation.
 
-The layout matrix covers 320 × 568, 390 × 844, 768 × 460, 1024 × 768, 1440 × 900 and 1920 × 1080 CSS pixels. A separate local axe-core 4.14.1 pass on Chromium checked ten synthetic views at each size, including preview, filters, confirmation, notifications and drawers. The first pass flagged missing durations in filmstrip button names. After correction the selected WCAG A and AA rules reported no violations on those views. The player content was synthetic. See the [hosting notes](hosting.md) for local TLS and header checks.
+The layout matrix covers 320 × 568, 390 × 844, 768 × 460, 1024 × 768, 1440 × 900 and 1920 × 1080 CSS pixels. A separate local axe-core 4.14.1 pass on Chromium checked ten synthetic views at each size, including preview, filters, confirmation, notifications and drawers. The first pass flagged missing durations in filmstrip button names. After correction the selected WCAG A and AA rules reported no violations on those views. The player content was synthetic. See the [hosting notes](../hosting.md) for local TLS and header checks.
 
 ## Phase 5 manual checks
 
@@ -39,7 +39,7 @@ The layout matrix covers 320 × 568, 390 × 844, 768 × 460, 1024 × 768, 1440 �
 
 ## Handoff to Phase 6
 
-The shared Twitch registration and dedicated Umami website now exist. Phase 6A supplies the application notice, [hosting contract](hosting.md), [privacy review](privacy-review.md) and [rollback runbook](deployment.md). Operator confirmations and hosted checks remain open in [Phase 6 acceptance](phase-6-acceptance.md). Keep production output separate from synthetic builds.
+The shared Twitch registration and dedicated Umami website now exist. Phase 6A supplies the application notice, [hosting contract](../hosting.md), [privacy review](../privacy-review.md) and [rollback runbook](../deployment.md). Operator confirmations and hosted checks remain open in [Phase 6 acceptance](../phase-6-acceptance.md). Keep production output separate from synthetic builds.
 
 ## Phase 6 only, after authorization
 

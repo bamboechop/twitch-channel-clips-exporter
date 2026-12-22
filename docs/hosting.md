@@ -1,6 +1,6 @@
 # Static HTTPS hosting contract
 
-The owner manually publishes the build to nginx on a Hetzner VPS in Germany. DNS points directly there. No CDN, additional proxy, application server or application database is involved. Follow the [deployment runbook](deployment.md) and [Phase 6 checks](phase-6-acceptance.md).
+The owner runs `npm run deploy` from the main checkout on a Hetzner VPS in Germany. nginx serves `/srv/apps/clips.bamboechop.at/dist`. DNS points directly there. No CDN, additional proxy, application server or application database is involved. Follow the [deployment runbook](deployment.md) and [Phase 6 checks](phase-6-acceptance.md).
 
 ## Registration and build
 
@@ -10,7 +10,7 @@ The owner manually publishes the build to nginx on a Hetzner VPS in Germany. DNS
 
 ## One production pageview
 
-[Umami’s HTTP API](https://docs.umami.is/docs/api/sending-stats) accepts a browser POST without an API token. This installation uses the [custom collection path](https://docs.umami.is/docs/environment-variables#collect_api_endpoint) `https://insights.bamboechop.at/insight`. The app and CSP use only that endpoint. The [request schema](https://github.com/umami-software/umami/blob/v3.5.1/src/app/api/send/request-schema.ts), [handler](https://github.com/umami-software/umami/blob/v3.5.1/src/app/api/send/route.ts) and [CORS headers](https://github.com/umami-software/umami/blob/v3.5.1/next.config.ts) support this approach upstream. Verify the installed version, public routing and actual CORS headers separately. A successful script fetch does not test the API.
+[Umami’s HTTP API](https://docs.umami.is/docs/api/sending-stats) accepts a browser POST without an API token. This installation uses the [custom collection path](https://docs.umami.is/docs/environment-variables#collect_api_endpoint) `https://insights.bamboechop.at/insight`. The app and CSP use only that endpoint. The [request schema](https://github.com/umami-software/umami/blob/v3.5.1/src/app/api/send/request-schema.ts), [handler](https://github.com/umami-software/umami/blob/v3.5.1/src/app/api/send/route.ts) and [CORS headers](https://github.com/umami-software/umami/blob/v3.5.1/next.config.ts) support this approach upstream. The deployed collector returned HTTP 204 for a preflight from the app origin allowing POST with JSON. Retest after collector or proxy changes.
 
 - [Startup](../src/main.ts) checks once before Vue can clean up a callback. Only a production build on the exact HTTPS origin with a configured website ID and initial path `/` or `/index.html` qualifies. Both count as `/`. Reloading the start page is a new document. Callback documents stay excluded even on failure, sign-out or history replacement.
 - [The request](../src/app/analytics.ts) uses JSON with type `event` and only website ID, fixed hostname and fixed path in the payload. Omitting the event name represents a pageview. No credentials, referrer, redirects, tracker response reuse, retries or application data. The browser sends ordinary headers including Origin and User-Agent. The service receives the IP and can derive visitor, location and device statistics. No analytics storage is added to the browser.
@@ -28,8 +28,10 @@ The owner manually publishes the build to nginx on a Hetzner VPS in Germany. DNS
 
 The [nginx template](nginx.example.conf) redirects only the HTTP root to a constant HTTPS URL. It returns 404 for insecure callbacks, other HTTP paths and unknown HTTPS paths. A [default server can handle early request processing](https://nginx.org/en/docs/http/server_names.html#virtual_server_selection) before SNI or Host selection. Audit every IPv4 and IPv6 socket, global and inherited logging, service stderr, journal, forwarding and provider diagnostics. Reducing the error severity alone cannot sanitize a request line. Disable unsafe capture at its source or arrange verified redaction before persistence. Check for inherited error pages, debug connections and request sampling. A later redirect cannot protect a query already received over HTTP.
 
-## Local evidence and limits
+## Hosted and local results
 
-The Phase 5 local Windows nginx 1.31.11 check used loopback HTTPS, a disposable self-signed certificate, the built directory and the Windows null device in place of `/dev/null`. The app shell, callback, icon, hashed files, 404s, cache headers and security headers passed. No synthetic callback marker was found in the local nginx log files. Chromium and Firefox completed mocked authorization, thumbnail, iframe and media requests with CSP enforced. This leaves real certificates, production infrastructure, actual CDN hosts, CORS, player behavior, native downloads and end-to-end log handling for [acceptance](phase-5-acceptance.md).
+On 22 December 2026 the owner verified the HTTPS site over IPv4 and IPv6, the OAuth callback shell, asset caching and missing paths. A real download revealed a blocked CloudFront distribution. After the owner added the exact host to `connect-src`, the browser export passed. Direct folder saves and recovery also passed. See [production acceptance](phase-6-acceptance.md) for scope and outstanding checks.
 
-See [Phase 6 acceptance](phase-6-acceptance.md) for updated coverage. Confirm the [privacy findings](privacy-review.md) and actual operational settings before public use.
+The Phase 5 local Windows nginx 1.31.11 check used loopback HTTPS, a disposable self-signed certificate, the built directory and the Windows null device in place of `/dev/null`. The app shell, callback, icon, hashed files, 404s, cache headers and security headers passed. No synthetic callback marker was found in the local nginx log files. Chromium and Firefox completed mocked authorization, thumbnail, iframe and media requests with CSP enforced. The [Phase 5 record](archive/phase-5-acceptance.md) describes the limits of that local test.
+
+Confirm the [privacy findings](privacy-review.md) and actual operational settings before public use.

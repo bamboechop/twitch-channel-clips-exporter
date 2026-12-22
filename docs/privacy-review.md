@@ -1,6 +1,12 @@
-# Phase 6A privacy review
+# Privacy review
 
-These are engineering findings and open decisions for independent review before public use. Verification of production traffic, logs, database settings and third-party storage remains pending.
+## Verified deployment behavior
+
+The production checks on 22 December 2026 found no synthetic callback marker in the inspected nginx logs or nginx service journal. The analytics collector accepted the app’s preflight. The owner confirmed replay and heatmaps are disabled. The [acceptance record](phase-6-acceptance.md) separates these observations from simulated browser checks.
+
+## Open operator decisions
+
+The checks above cover only the inspected paths. Downstream logs, backups, data retention and third-party storage still need separate review. The following questions are for the operator and independent review.
 
 The [operator’s legal notice](https://bamboechop.at/imprint) identifies Andreas Höffernig in Austria and gives info@bamboechop.at for contact. The general German policy there describes broader analytics including session replay. Keep the [exporter’s English notice](../src/app/PrivacyNotice.vue) available before and after sign-in. Describe this site’s actual configuration separately, including disabled replay and heatmaps.
 
@@ -16,7 +22,7 @@ The [operator’s legal notice](https://bamboechop.at/imprint) identifies Andrea
 
 - **Sign-in and preferences.** The one-use [PKCE record](../src/twitch/oauth.ts) protects the requested sign-in. Its ten-minute validity check is distinct from physical removal on return or [restart](../src/app/useSession.ts). Assess [persistent page size, sort order and format](../src/app/preferences.ts) separately. Choosing an option may not imply a request to remember it indefinitely. Check reads before login, persistence across accounts and the Twitch terms below.
 - **Twitch.** Opening a [preview](../src/library/ClipPreview.vue) requests playback functionality. The iframe can contact Twitch before pressing Play. Inspect storage and requests before opening, on opening and during playback, including third-party cookies allowed and blocked. Check thumbnail requests separately. Twitch describes multiple purposes in its [Cookie Notice](https://legal.twitch.com/en/legal/cookie-policy/) and [Privacy Notice](https://legal.twitch.com/en/legal/privacy-notice/). Neither establishes what this embed actually does. Review responsibility for initial collection and transmission, bearing in mind the different facts of [CJEU C‑40/17, Fashion ID](https://curia.europa.eu/site/upload/docs/application/pdf/2019-07/cp190099en.pdf). Preserve the on-demand embed pending review. If nonessential access requires consent, decide whether to gate the frame or offer the external link before it loads.
-- **Umami.** Self-hosting and omitting cookies reduce exposure. Still inspect automatic request headers, IP processing, visitor correlation and retention. Check whether device information is accessed for counting visitors and whether prior consent is needed. The [EDPB’s final Guidelines 2/2023, paragraphs 54–56](https://www.edpb.europa.eu/system/files/documents/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf) discuss even IP-only tracking and leave exemptions to individual assessment. If unresolved, omit the website ID pending a decision.
+- **Umami.** Self-hosting and omitting cookies reduce exposure. Still inspect automatic request headers, IP processing, visitor correlation and retention. Check whether device information is accessed for counting visitors and whether prior consent is needed. The [EDPB’s final Guidelines 2/2023, paragraphs 54–56](https://www.edpb.europa.eu/system/files/documents/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf) discuss even IP-only tracking and leave exemptions to individual assessment. The production deployment command requires a website ID. Revisit that requirement before any deployment intended to disable analytics.
 
 ## Twitch agreement
 
