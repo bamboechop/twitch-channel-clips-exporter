@@ -65,9 +65,16 @@ if (process.env.PLAYWRIGHT_PRODUCTION === '1') {
     return stats
   }
 
-  test('one fixed pageview under CSP, blocked analytics leaves sign-in and export working', async ({
-    page,
-  }) => {
+  const clipCdn = 'd1ndex63qxojbr.cloudfront.net'
+  for (const host of ['clips-media-assets.twitch.tv', clipCdn]) {
+    test(`one fixed pageview under CSP, blocked analytics leaves sign-in and export working via ${host}`, async ({
+      page,
+    }) => {
+      await exerciseExport(page, host)
+    })
+  }
+
+  async function exerciseExport(page: Page, host: string) {
     const stats = await intercept(page)
     const errors: Error[] = []
     page.on('pageerror', (error) => errors.push(error))
@@ -84,7 +91,7 @@ if (process.env.PLAYWRIGHT_PRODUCTION === '1') {
     await page.route('https://clips.twitch.tv/embed?**', (r) =>
       r.fulfill({ contentType: 'text/html', body: 'Synthetic player' }),
     )
-    const media = 'https://clips-media-assets.twitch.tv/video?signature=test'
+    const media = `https://${host}/video?signature=test`
     await page.route('https://api.twitch.tv/helix/clips/downloads?**', (r) =>
       r.fulfill({
         json: {
@@ -123,9 +130,12 @@ if (process.env.PLAYWRIGHT_PRODUCTION === '1') {
     await page.getByRole('button', { name: 'Download 1 file' }).click()
     await page.getByLabel('Verify local file').setInputFiles(await (await download).path())
     await expect(page.getByLabel('Landscape · Verified')).toBeVisible()
+    expect(csp.split(/[;\s]+/).filter((source) => source.includes('cloudfront.net'))).toEqual([
+      `https://${clipCdn}`,
+    ])
     expect(stats).toHaveLength(1)
     expect(errors).toEqual([])
-  })
+  }
 
   for (const outcome of ['declined', 'invalid', 'malformed', 'failed']) {
     test('no pageview for ' + outcome + ' callback after cleanup', async ({ page }) => {
