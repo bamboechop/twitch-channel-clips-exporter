@@ -1,6 +1,8 @@
 # Phase 6 acceptance
 
-Record the build revision, browser version, viewport, outcome and relevant counts for each run. Keep credentials, request URLs, private clip details, account identifiers, filenames, local paths and raw captures out of reports. Use disposable profiles and dedicated folders. The owner reported that hosted smoke tests A–K passed on 22 December 2026. The second-broadcaster pilot is still pending. Hold the `v1.0.0` tag until that pilot is complete. Earlier [Phase 5 observations](archive/phase-5-acceptance.md) remain separate.
+The owner reported that hosted smoke tests A–K and the second-broadcaster pilot passed on 22 December 2026. The owner approved the `v1.0.0` release after the pilot. Earlier [Phase 5 observations](archive/phase-5-acceptance.md) remain separate.
+
+For repeat runs, record the build revision, browser version, viewport, outcome and relevant counts. Keep credentials, request URLs, private clip details, account identifiers, filenames, local paths and raw captures out of reports. Use disposable profiles and dedicated folders.
 
 ## Stage A — local automated verification
 
@@ -62,11 +64,15 @@ Use Firefox and Chromium, including installed Chrome and Edge for native saves. 
 - Check browser handoff against completed downloads and playable files. Restore browser settings. Exercise real folder permission prompts, collisions, automatic readback and manual verification. Check pause, cancellation, continuation, interruption, restored permissions, missing or mismatched copies and selective retry.
 - Verify zero analytics during callbacks, cleanup and authenticated actions including sign-out. Repeat with analytics blocked. Inspect storage without recording values. Expect only one-use PKCE data during redirect and preferences after disposal (page size, sorting, format and an optional language override). Distinguish Twitch and browser-managed history, permissions and caches.
 
-## Stage D — second-broadcaster pilot · pending
+## Stage D — second-broadcaster pilot · passed
 
-The owner’s partner runs this independently after Stage C.
+On 22 December 2026, the owner reported that a second broadcaster downloaded well over 450 clips in a single export using Microsoft Edge. The export completed without any reported issues. The count refers to clips. The exact number of MP4 files, build revision, browser version and viewport were not recorded.
 
-- [ ] Use a clean profile and sign in with her own broadcaster account. Confirm her channel and no previous account state.
+### Optional checks for repeat runs
+
+The pilot report did not cover these scenarios individually. They remain available for future regression testing.
+
+- [ ] Use a clean profile and sign in with the second broadcaster’s account. Confirm the correct channel and no previous account state.
 - [ ] Compare recent and older dashboard ranges with matching dates, time zone and filters. Include multiple pages. Record counts and any incomplete scans.
 - [ ] Search, combine filters, sort and change pages. Select clips across pages, hide some with a filter, then verify the review includes all selections.
 - [ ] Request both landscape and portrait. Check ready counts and a missing portrait where available. Distinguish unavailable versions from unresolved lookups.
